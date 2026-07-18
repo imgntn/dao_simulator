@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type EvidenceView = 'overview' | 'effects' | 'claims' | 'runs' | 'metrics';
+type EvidenceView = 'overview' | 'effects' | 'claims' | 'compare' | 'runs' | 'metrics';
 
 const EVIDENCE_VIEWS: Array<{ id: EvidenceView; label: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'effects', label: 'Effects' },
   { id: 'claims', label: 'Claims' },
+  { id: 'compare', label: 'Compare' },
   { id: 'runs', label: 'Source runs' },
   { id: 'metrics', label: 'Metrics' },
 ];
@@ -73,6 +74,7 @@ export function EvidenceWorkbench() {
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
   const [metrics, setMetrics] = useState<MetricDefinition[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [comparisonId, setComparisonId] = useState<string | null>(null);
   const [selectedMetric, setSelectedMetric] = useState<MetricDefinition | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export function EvidenceWorkbench() {
       setMetrics(metricPayload.metrics ?? []);
       const params = new URLSearchParams(window.location.search);
       const requestedCampaign = params.get('campaign');
+      const requestedComparison = params.get('compare');
       const requestedView = params.get('view');
       if (EVIDENCE_VIEWS.some(candidate => candidate.id === requestedView)) {
         setView(requestedView as EvidenceView);
@@ -121,6 +124,13 @@ export function EvidenceWorkbench() {
           return requestedCampaign;
         }
         return nextCampaigns[0]?.manifest.campaignId ?? null;
+      });
+      setComparisonId(current => {
+        const valid = (value: string | null) =>
+          value && nextCampaigns.some(campaign => campaign.manifest.campaignId === value);
+        if (valid(current)) return current;
+        if (valid(requestedComparison)) return requestedComparison;
+        return nextCampaigns[1]?.manifest.campaignId ?? null;
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -138,8 +148,21 @@ export function EvidenceWorkbench() {
     const url = new URL(window.location.href);
     url.searchParams.set('campaign', selectedId);
     url.searchParams.set('view', view);
+    if (comparisonId && comparisonId !== selectedId) {
+      url.searchParams.set('compare', comparisonId);
+    } else {
+      url.searchParams.delete('compare');
+    }
     window.history.replaceState(null, '', url);
-  }, [selectedId, view]);
+  }, [comparisonId, selectedId, view]);
+
+  useEffect(() => {
+    if (!selectedId || comparisonId !== selectedId) return;
+    setComparisonId(
+      campaigns.find(campaign => campaign.manifest.campaignId !== selectedId)
+        ?.manifest.campaignId ?? null,
+    );
+  }, [campaigns, comparisonId, selectedId]);
 
   const selected = campaigns.find(item => item.manifest.campaignId === selectedId) ?? null;
   const analysis = asRecord(selected?.analysis);
@@ -306,6 +329,14 @@ export function EvidenceWorkbench() {
                   onMetricSelect={setSelectedMetric}
                 />
               </EvidencePanel>
+            )}
+            {view === 'compare' && (
+              <CampaignComparison
+                primary={selected}
+                campaigns={campaigns}
+                comparisonId={comparisonId}
+                onComparisonChange={setComparisonId}
+              />
             )}
             {view === 'runs' && <RunDrilldown campaign={selected} />}
             {view === 'metrics' && (
@@ -638,6 +669,181 @@ function RunDrilldown({ campaign }: { campaign: CampaignRecord }) {
         the campaign before returning configuration, metrics, timeline, and execution metadata.
       </p>
     </section>
+  );
+}
+
+function CampaignComparison({
+  primary,
+  campaigns,
+  comparisonId,
+  onComparisonChange,
+}: {
+  primary: CampaignRecord;
+  campaigns: CampaignRecord[];
+  comparisonId: string | null;
+  onComparisonChange: (campaignId: string) => void;
+}) {
+  const comparison = campaigns.find(
+    campaign => campaign.manifest.campaignId === comparisonId,
+  ) ?? campaigns.find(campaign =>
+    campaign.manifest.campaignId !== primary.manifest.campaignId
+  ) ?? null;
+  if (!comparison) {
+    return (
+      <EvidencePanel title="Campaign comparison" empty>
+        <p className="text-xs">A second verified campaign is required for comparison.</p>
+      </EvidencePanel>
+    );
+  }
+  const pair = [primary, comparison];
+  const effects = pair.flatMap(campaign =>
+    arrayOfRecords(asRecord(campaign.analysis)?.pairedEffects).map(effect => ({
+      campaignId: campaign.manifest.campaignId,
+      effect,
+    }))
+  );
+  const finiteBounds = effects.flatMap(({ effect }) => {
+    const interval = asRecord(effect.confidenceInterval);
+    return [Number(interval?.lower), Number(interval?.upper), 0].filter(Number.isFinite);
+  });
+  const minimum = Math.min(...finiteBounds);
+  const maximum = Math.max(...finiteBounds);
+
+  return (
+    <section className="evidence-card p-4" aria-label="Campaign comparison">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Cross-campaign evidence comparison</h2>
+          <p className="text-[10px] text-[var(--sim-text-muted)] mt-1">
+            Frozen estimates remain separate; this view does not pool or recompute them.
+          </p>
+        </div>
+        <label className="text-[10px]">
+          Compare against
+          <select
+            value={comparison.manifest.campaignId}
+            onChange={event => onComparisonChange(event.target.value)}
+            className="ml-2 max-w-72 rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-1 font-mono"
+          >
+            {campaigns
+              .filter(campaign => campaign.manifest.campaignId !== primary.manifest.campaignId)
+              .map(campaign => (
+                <option
+                  key={campaign.manifest.campaignId}
+                  value={campaign.manifest.campaignId}
+                >
+                  {campaign.manifest.campaignId}
+                </option>
+              ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-3 mt-4">
+        {pair.map(campaign => {
+          const analysis = asRecord(campaign.analysis);
+          const experiments = arrayOfRecords(analysis?.experiments);
+          const claims = arrayOfRecords(asRecord(campaign.claims)?.claims);
+          const roles = [...new Set(experiments.map(experiment =>
+            String(experiment.publicationRole ?? 'unclassified')
+          ))];
+          return (
+            <article
+              key={campaign.manifest.campaignId}
+              className="rounded border border-[var(--sim-border)] p-3 min-w-0"
+            >
+              <h3 className="font-mono text-xs break-all">{campaign.manifest.campaignId}</h3>
+              <p className="text-[10px] text-[var(--sim-text-muted)] mt-1">
+                {roles.join(', ')} · {campaign.manifest.accounting.completed} runs
+              </p>
+              <dl className="grid grid-cols-[7rem_1fr] gap-1 text-[10px] mt-3">
+                <dt>Experiments</dt><dd>{experiments.length}</dd>
+                <dt>Paired effects</dt><dd>{arrayOfRecords(analysis?.pairedEffects).length}</dd>
+                <dt>Claims</dt><dd>{claims.length}</dd>
+                <dt>Identity</dt>
+                <dd className="font-mono break-all">{campaign.manifest.identitySha256}</dd>
+              </dl>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="overflow-x-auto mt-4">
+        <table className="w-full text-[10px]">
+          <thead>
+            <tr className="text-left text-[var(--sim-text-muted)]">
+              <th>Campaign</th><th>Experiment</th><th>Contrast</th>
+              <th>Estimate and 95% CI</th><th>Interpretation</th><th>Pairs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {effects.map(({ campaignId, effect }, index) => {
+              const interval = asRecord(effect.confidenceInterval);
+              const status = effect.practicallyEquivalent === true
+                ? 'equivalent within margin'
+                : effect.practicallyImportant === true
+                  ? 'practically important'
+                  : 'inconclusive vs margin';
+              return (
+                <tr
+                  key={`${campaignId}-${String(effect.experimentId)}-${index}`}
+                  className="border-t border-[var(--sim-border)] align-top"
+                >
+                  <td className="py-2 pr-3 font-mono max-w-48 break-all">{campaignId}</td>
+                  <td className="py-2 pr-3 font-mono">{String(effect.experimentId)}</td>
+                  <td className="py-2 pr-3">
+                    {String(effect.conditionA)} → {String(effect.conditionB)}
+                  </td>
+                  <td className="py-2 pr-3 min-w-56">
+                    <MiniInterval
+                      estimate={Number(effect.meanDifference)}
+                      lower={Number(interval?.lower)}
+                      upper={Number(interval?.upper)}
+                      domain={[minimum, maximum]}
+                    />
+                  </td>
+                  <td className="py-2 pr-3">{status}</td>
+                  <td className="py-2">{String(effect.nPairs ?? '—')}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function MiniInterval({
+  estimate,
+  lower,
+  upper,
+  domain,
+}: {
+  estimate: number;
+  lower: number;
+  upper: number;
+  domain: [number, number];
+}) {
+  const [minimum, maximum] = domain;
+  const span = maximum - minimum || 1;
+  const x = (value: number) => 10 + ((value - minimum) / span) * 180;
+  return (
+    <div>
+      <svg
+        viewBox="0 0 200 24"
+        className="w-full"
+        role="img"
+        aria-label={`Estimate ${formatNumber(estimate)}, 95% interval ${formatNumber(lower)} to ${formatNumber(upper)}`}
+      >
+        <line x1={x(0)} x2={x(0)} y1="2" y2="22" stroke="currentColor" opacity="0.25" />
+        <line x1={x(lower)} x2={x(upper)} y1="12" y2="12" stroke="#40e8ff" strokeWidth="2" />
+        <circle cx={x(estimate)} cy="12" r="3.5" fill="#fbbf24" />
+      </svg>
+      <span className="font-mono">
+        {formatNumber(estimate)} [{formatNumber(lower)}, {formatNumber(upper)}]
+      </span>
+    </div>
   );
 }
 
