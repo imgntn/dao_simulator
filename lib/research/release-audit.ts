@@ -6,7 +6,7 @@ import * as path from 'node:path';
 export interface ReleaseAuditFinding {
   severity: 'error' | 'warning';
   rule: string;
-  source: 'working-tree' | 'git-history' | 'license';
+  source: 'working-tree' | 'release-artifact' | 'git-history' | 'license';
   path?: string;
   commit?: string;
   line?: number;
@@ -15,12 +15,13 @@ export interface ReleaseAuditFinding {
 }
 
 export interface ReleaseAuditReport {
-  schemaVersion: '1.0.0';
+  schemaVersion: '1.1.0';
   generatedAt: string;
   gitCommit: string;
   worktreeDirty: boolean;
   passed: boolean;
   trackedFilesScanned: number;
+  releaseArtifactFilesScanned: number;
   historyCommitsScanned: number;
   dependencies: {
     packagesScanned: number;
@@ -28,6 +29,10 @@ export interface ReleaseAuditReport {
     inferredLicenses: Array<{ name: string; version: string; license: string }>;
   };
   findings: ReleaseAuditFinding[];
+}
+
+export interface ReleaseAuditOptions {
+  artifactRoots?: string[];
 }
 
 interface SecretRule {
@@ -92,7 +97,10 @@ export function auditPublicationText(
   return findings;
 }
 
-export function auditPublicationRelease(rootDir: string): ReleaseAuditReport {
+export function auditPublicationRelease(
+  rootDir: string,
+  options: ReleaseAuditOptions = {},
+): ReleaseAuditReport {
   const root = path.resolve(rootDir);
   const findings: ReleaseAuditFinding[] = [];
   const trackedFiles = git(root, ['ls-files', '-z']).split('\0').filter(Boolean);
@@ -106,6 +114,9 @@ export function auditPublicationRelease(rootDir: string): ReleaseAuditReport {
       relativePath.replace(/\\/g, '/'),
     ));
   }
+  const releaseArtifacts = auditReleaseArtifactRoots(root, options.artifactRoots ?? []);
+  findings.push(...releaseArtifacts.findings);
+  const releaseArtifactFilesScanned = releaseArtifacts.filesScanned;
 
   const historyCommits = git(root, ['rev-list', '--all']).split(/\r?\n/).filter(Boolean);
   const secretHistoryPattern = SECRET_RULES
@@ -146,12 +157,13 @@ export function auditPublicationRelease(rootDir: string): ReleaseAuditReport {
   }
 
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.1.0',
     generatedAt: new Date().toISOString(),
     gitCommit: git(root, ['rev-parse', 'HEAD']).trim(),
     worktreeDirty,
     passed: !uniqueFindings.some(finding => finding.severity === 'error'),
     trackedFilesScanned: trackedFiles.length,
+    releaseArtifactFilesScanned,
     historyCommitsScanned: historyCommits.length,
     dependencies,
     findings: uniqueFindings.sort((left, right) =>
@@ -159,6 +171,42 @@ export function auditPublicationRelease(rootDir: string): ReleaseAuditReport {
         .localeCompare(`${right.severity}:${right.rule}:${right.path ?? ''}:${right.commit ?? ''}`)
     ),
   };
+}
+
+export function auditReleaseArtifactRoots(
+  repositoryRoot: string,
+  artifactRoots: string[],
+): { filesScanned: number; findings: ReleaseAuditFinding[] } {
+  const root = path.resolve(repositoryRoot);
+  const findings: ReleaseAuditFinding[] = [];
+  let filesScanned = 0;
+  for (const artifactRoot of artifactRoots) {
+    const absoluteRoot = path.resolve(root, artifactRoot);
+    if (!fs.existsSync(absoluteRoot)) {
+      findings.push({
+        severity: 'error',
+        rule: 'release-artifact-missing',
+        source: 'release-artifact',
+        path: portablePath(root, absoluteRoot),
+        detail: 'A requested release-artifact root does not exist.',
+      });
+      continue;
+    }
+    for (const artifactPath of releaseArtifactFiles(absoluteRoot, findings, root)) {
+      filesScanned += 1;
+      const stat = fs.statSync(artifactPath);
+      if (stat.size > TEXT_LIMIT_BYTES) continue;
+      const content = fs.readFileSync(artifactPath);
+      if (content.includes(0)) continue;
+      scanText(content.toString('utf8'), {
+        source: 'release-artifact',
+        path: portablePath(root, artifactPath),
+        privatePathSeverity: 'error',
+        findings,
+      });
+    }
+  }
+  return { filesScanned, findings: deduplicateFindings(findings) };
 }
 
 function scanGitHistoryByPickaxe(
@@ -191,7 +239,7 @@ function scanGitHistoryByPickaxe(
 function scanText(
   text: string,
   options: {
-    source: 'working-tree' | 'git-history';
+    source: 'working-tree' | 'release-artifact' | 'git-history';
     path: string;
     commit?: string;
     privatePathSeverity: 'error' | 'warning';
@@ -206,7 +254,7 @@ function scanText(
         source: options.source,
         path: options.path,
         commit: options.commit,
-        line: options.source === 'working-tree'
+        line: options.source !== 'git-history'
           ? text.slice(0, match.index).split(/\r?\n/).length
           : undefined,
         fingerprint: fingerprint(match[0]),
@@ -221,15 +269,53 @@ function scanText(
       source: options.source,
       path: options.path,
       commit: options.commit,
-      line: options.source === 'working-tree'
+      line: options.source !== 'git-history'
         ? text.slice(0, match.index).split(/\r?\n/).length
         : undefined,
       fingerprint: fingerprint(match[0]),
-      detail: options.source === 'working-tree'
+      detail: options.source !== 'git-history'
         ? 'A user-specific absolute path is present in tracked content.'
         : 'A user-specific absolute path remains in Git history; release notes must disclose that history is not path-sanitized.',
     });
   }
+}
+
+function releaseArtifactFiles(
+  root: string,
+  findings: ReleaseAuditFinding[],
+  repositoryRoot: string,
+): string[] {
+  if (fs.statSync(root).isFile()) return [root];
+  const files: string[] = [];
+  const pending = [root];
+  while (pending.length > 0) {
+    const directory = pending.pop()!;
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const absolutePath = path.join(directory, entry.name);
+      if (entry.isSymbolicLink()) {
+        findings.push({
+          severity: 'error',
+          rule: 'release-artifact-symlink',
+          source: 'release-artifact',
+          path: portablePath(repositoryRoot, absolutePath),
+          detail: 'Release artifacts must not contain symbolic links or junctions.',
+        });
+      } else if (entry.isDirectory()) {
+        pending.push(absolutePath);
+      } else if (entry.isFile()) {
+        files.push(absolutePath);
+      }
+    }
+  }
+  return files.sort((left, right) => left.localeCompare(right));
+}
+
+function portablePath(root: string, target: string): string {
+  const relative = path.relative(root, target);
+  if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+    return relative.replace(/\\/g, '/');
+  }
+  return `external/${path.basename(target)}`;
 }
 
 function auditRepositoryLicensing(root: string, findings: ReleaseAuditFinding[]): void {

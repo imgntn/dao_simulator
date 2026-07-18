@@ -1,5 +1,11 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { auditPublicationText } from '../lib/research/release-audit';
+import {
+  auditPublicationText,
+  auditReleaseArtifactRoots,
+} from '../lib/research/release-audit';
 
 describe('publication release text audit', () => {
   it('detects credential signatures without retaining their values', () => {
@@ -63,5 +69,27 @@ describe('publication release text audit', () => {
       rule: 'private-absolute-path',
       line: 2,
     });
+  });
+
+  it('scans explicit release artifact trees and fails closed on missing roots', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dao-release-artifacts-'));
+    try {
+      const releaseDir = path.join(root, 'publication');
+      fs.mkdirSync(releaseDir);
+      const credential = `sk-${'B'.repeat(40)}`;
+      fs.writeFileSync(path.join(releaseDir, 'manuscript.tex'), `credential=${credential}`);
+
+      const result = auditReleaseArtifactRoots(root, ['publication', 'missing']);
+
+      expect(result.filesScanned).toBe(1);
+      expect(result.findings.map(finding => finding.rule).sort()).toEqual([
+        'provider-token',
+        'release-artifact-missing',
+      ]);
+      expect(result.findings.every(finding => finding.source === 'release-artifact')).toBe(true);
+      expect(JSON.stringify(result)).not.toContain(credential);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
