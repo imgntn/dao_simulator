@@ -2,10 +2,10 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as yaml from 'yaml';
 import { BatchRunner, type BatchResult } from '../lib/research/batch-runner';
 import type { ExperimentConfig, RunResult } from '../lib/research/experiment-config';
 import { validateExperimentConfig } from '../lib/research/experiment-config-validator';
+import { loadSelectedExperimentConfigs } from '../lib/research/experiment-config-selection';
 import {
   assertRunMatchesPlan,
   buildCampaignAnalysis,
@@ -164,27 +164,11 @@ function loadExperimentConfigs(configDir: string, selectedIds?: string[]): Array
   fileName: string;
   config: ExperimentConfig;
 }> {
-  const absoluteDir = path.resolve(configDir);
-  if (!fs.existsSync(absoluteDir)) throw new Error(`Experiment directory does not exist: ${configDir}`);
-  const files = fs.readdirSync(absoluteDir)
-    .filter(fileName => /\.ya?ml$/i.test(fileName))
-    .sort((left, right) => left.localeCompare(right));
-  if (files.length === 0) throw new Error(`No experiment configurations found in ${configDir}`);
-  const loaded = files.map(fileName => {
-    const sourcePath = path.join(absoluteDir, fileName);
-    const config = yaml.parse(fs.readFileSync(sourcePath, 'utf8')) as ExperimentConfig;
-    validateExperimentConfig(config);
-    if (!config.id?.trim()) throw new Error(`Campaign experiment requires a stable id: ${fileName}`);
-    return { sourcePath, fileName, config };
-  });
-  if (!selectedIds || selectedIds.length === 0) return loaded;
-  const requested = new Set(selectedIds);
-  const selected = loaded.filter(item => requested.has(item.config.id!));
-  const missing = [...requested].filter(id => !selected.some(item => item.config.id === id));
-  if (missing.length > 0) {
-    throw new Error(`Requested experiment identifiers were not found: ${missing.join(', ')}`);
-  }
-  return selected;
+  return loadSelectedExperimentConfigs<ExperimentConfig>(
+    configDir,
+    selectedIds,
+    validateExperimentConfig,
+  );
 }
 
 function normalizedRelative(from: string, to: string): string {
