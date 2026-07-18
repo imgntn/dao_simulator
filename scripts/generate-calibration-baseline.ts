@@ -105,6 +105,16 @@ async function main(): Promise<void> {
       oracleType: BASELINE_CALIBRATION_CONFIG.oracleType,
       forumEnabled: BASELINE_CALIBRATION_CONFIG.forumEnabled,
       useRealGovernance: BASELINE_CALIBRATION_CONFIG.useRealGovernance,
+      evaluationMode: BASELINE_CALIBRATION_CONFIG.evaluationMode,
+      includeUncalibratedNull: BASELINE_CALIBRATION_CONFIG.includeUncalibratedNull,
+      trainingProfileDir: path.resolve(
+        process.cwd(),
+        BASELINE_CALIBRATION_CONFIG.trainingProfileDir
+      ),
+      holdoutProfileDir: path.resolve(
+        process.cwd(),
+        BASELINE_CALIBRATION_CONFIG.holdoutProfileDir
+      ),
     });
     const details = result.averageReport.details;
     perDao[daoId] = {

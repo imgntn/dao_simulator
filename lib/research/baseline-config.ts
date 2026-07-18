@@ -7,6 +7,8 @@
  * and a `BASELINE-CHANGE:` line in the commit message.
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { canonicalJson, sha256 } from './campaign-manifest';
 import {
   CALIBRATION_FAST_SEEDS,
@@ -82,7 +84,38 @@ export const BASELINE_CALIBRATION_CONFIG = Object.freeze({
   forumEnabled: true,
   learningEnabled: false,
   useRealGovernance: false,
+  evaluationMode: 'temporal_holdout' as const,
+  includeUncalibratedNull: true,
+  trainingProfileDir: path.join('results', 'historical', 'validation', 'train'),
+  holdoutProfileDir: path.join('results', 'historical', 'validation', 'holdout'),
 });
+
+/**
+ * Hash the exact chronological calibration profiles consumed by the baseline.
+ * This prevents aggregate and temporal evaluations—or two different historical
+ * snapshots—from sharing a config hash and being compared as if equivalent.
+ */
+export function computeCalibrationProfileBundleHash(
+  rootDir: string = process.cwd()
+): string {
+  const profileFiles = BASELINE_DAO_IDS.flatMap(daoId => [
+    path.join(BASELINE_CALIBRATION_CONFIG.trainingProfileDir, `${daoId}_profile.json`),
+    path.join(BASELINE_CALIBRATION_CONFIG.holdoutProfileDir, `${daoId}_profile.json`),
+  ]).sort();
+  const bundle = profileFiles.map(relativePath => {
+    const absolutePath = path.resolve(rootDir, relativePath);
+    if (!fs.existsSync(absolutePath)) {
+      throw new Error(
+        `Missing calibration profile required for baseline hashing: ${absolutePath}`
+      );
+    }
+    return {
+      path: relativePath.replaceAll(path.sep, '/'),
+      sha256: sha256(fs.readFileSync(absolutePath)),
+    };
+  });
+  return sha256(canonicalJson(bundle));
+}
 
 /**
  * Per-metric drift thresholds (multiplied by baseline CI width).
@@ -167,6 +200,7 @@ export function computeBaselineConfigHash(): string {
     smokeSeeds: CALIBRATION_SMOKE_SEEDS,
     findings: EXPERIMENT_BASELINE_FINDINGS,
     metricThresholdMultiplier: METRIC_THRESHOLD_MULTIPLIER,
+    calibrationProfileBundleHash: computeCalibrationProfileBundleHash(),
   };
   return sha256(canonicalJson(payload));
 }

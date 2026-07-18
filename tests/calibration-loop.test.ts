@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { writeFileSync, mkdtempSync, readFileSync } from 'fs';
+import { writeFileSync, mkdtempSync, readFileSync, mkdirSync } from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import {
@@ -31,9 +31,16 @@ import {
   type ValidationRun,
 } from '../lib/research/baseline-schema';
 import {
+  BASELINE_CALIBRATION_CONFIG,
+  BASELINE_DAO_IDS,
+  computeCalibrationProfileBundleHash,
   computeBaselineConfigHash,
 } from '../lib/research/baseline-config';
-import type { BacktestRunner, BacktestResult } from '../lib/research/backtest-runner';
+import type {
+  BacktestConfig,
+  BacktestRunner,
+  BacktestResult,
+} from '../lib/research/backtest-runner';
 import {
   adaptiveEpisodeCount,
 } from '../lib/research/validation-cost-control';
@@ -70,9 +77,13 @@ function makeBaselineDao(daoId: string, score: number): CalibrationBaseline['per
   };
 }
 
-function makeStubRunner(scoreOverride: (daoId: string) => number): BacktestRunner {
+function makeStubRunner(
+  scoreOverride: (daoId: string) => number,
+  observeConfig?: (config: BacktestConfig) => void
+): BacktestRunner {
   const stub = {
-    async runBacktest(config: { daoId: string; episodes: number; stepsPerEpisode: number }): Promise<BacktestResult> {
+    async runBacktest(config: BacktestConfig): Promise<BacktestResult> {
+      observeConfig?.(config);
       const score = scoreOverride(config.daoId);
       return {
         daoId: config.daoId,
@@ -121,6 +132,60 @@ function makeStubRunner(scoreOverride: (daoId: string) => number): BacktestRunne
 }
 
 describe('calibration validation loop — self-test', () => {
+  it('binds the regression identity to every train and holdout profile byte', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'dao-calibration-profiles-'));
+    for (const partitionDir of [
+      BASELINE_CALIBRATION_CONFIG.trainingProfileDir,
+      BASELINE_CALIBRATION_CONFIG.holdoutProfileDir,
+    ]) {
+      const directory = path.join(root, partitionDir);
+      mkdirSync(directory, { recursive: true });
+      for (const daoId of BASELINE_DAO_IDS) {
+        writeFileSync(
+          path.join(directory, `${daoId}_profile.json`),
+          JSON.stringify({ daoId, partitionDir }),
+          'utf8'
+        );
+      }
+    }
+
+    const before = computeCalibrationProfileBundleHash(root);
+    writeFileSync(
+      path.join(
+        root,
+        BASELINE_CALIBRATION_CONFIG.holdoutProfileDir,
+        `${BASELINE_DAO_IDS[0]}_profile.json`
+      ),
+      JSON.stringify({ changed: true }),
+      'utf8'
+    );
+    expect(computeCalibrationProfileBundleHash(root)).not.toBe(before);
+  });
+
+  it('pins chronological profile inputs in every regression run', async () => {
+    let observed: BacktestConfig | undefined;
+    const validator = new CalibrationValidator({
+      suite: 'smoke',
+      baselineVersion: 1,
+      daoIds: ['gitcoin'],
+      episodesOverride: 1,
+      stepsOverride: 1,
+      runner: makeStubRunner(() => 0.9, config => {
+        observed = config;
+      }),
+    });
+
+    await validator.run();
+    expect(observed?.evaluationMode).toBe('temporal_holdout');
+    expect(observed?.includeUncalibratedNull).toBe(true);
+    expect(observed?.trainingProfileDir).toContain(
+      BASELINE_CALIBRATION_CONFIG.trainingProfileDir
+    );
+    expect(observed?.holdoutProfileDir).toContain(
+      BASELINE_CALIBRATION_CONFIG.holdoutProfileDir
+    );
+  });
+
   it('fails before an expensive replay when the registered metric is absent or misbound', () => {
     const config = {
       name: 'fixture',
