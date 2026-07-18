@@ -203,4 +203,18 @@ describe('freshness validation', () => {
       expect.arrayContaining(['placeholder_manifest', 'placeholder_stats'])
     );
   });
+
+  it('cannot generate placeholder-backed manuscript figures', () => {
+    const updater = fs.readFileSync(
+      path.join(process.cwd(), 'scripts', 'paper-update.ts'),
+      'utf8',
+    );
+
+    expect(updater).not.toContain('generatePlaceholderChart');
+    expect(updater).not.toContain('writing placeholder');
+    expect(updater).not.toContain('generating placeholder-backed paper assets');
+    expect(updater).toContain(
+      '--allow-placeholders was removed: publication assets must be generated from verified results',
+    );
+  });
 });
