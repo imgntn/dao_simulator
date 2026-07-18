@@ -28,6 +28,7 @@ export interface PublicationFinalizationReport {
   copyDir: string;
   copyReceipt: CampaignCopyReceipt;
   experimentIds: string[];
+  archivedAnalysisIdentitySha256: string;
   sourceAnalysisIdentitySha256: string;
   copiedAnalysisIdentitySha256: string;
   sourcePublicationIdentitySha256: string;
@@ -95,7 +96,7 @@ export function finalizePublicationCampaign(
   if (!fs.existsSync(tsxCli)) throw new Error('tsx CLI is unavailable; run npm ci first');
 
   const sourceAnalysisDir = path.join(outputDir, 'analysis-source');
-  const reanalysisId = `final-${campaign.campaignId}`;
+  const reanalysisId = campaign.campaignId;
   runTsx(runCommand, rootDir, tsxCli, 'scripts/reanalyze-campaign.ts', [
     '--campaign-dir', campaignDir,
     '--output-dir', sourceAnalysisDir,
@@ -105,6 +106,14 @@ export function finalizePublicationCampaign(
   const sourceAnalysisIdentity = analysisIdentityFromFile(
     path.join(sourceAnalysisDir, 'analysis.json'),
   );
+  const archivedAnalysis = campaign.artifacts.find(artifact => artifact.id === 'campaign-analysis');
+  if (!archivedAnalysis) throw new Error('Verified campaign has no indexed campaign analysis');
+  const archivedAnalysisIdentity = analysisIdentityFromFile(
+    path.join(campaignDir, archivedAnalysis.path),
+  );
+  if (sourceAnalysisIdentity !== archivedAnalysisIdentity) {
+    throw new Error('Fresh-process scientific analysis differs from the archived campaign analysis');
+  }
 
   const sourcePublicationDir = path.join(outputDir, 'publication-source');
   const sourceReproductionReport = path.join(outputDir, 'reproduction-source.json');
@@ -157,6 +166,7 @@ export function finalizePublicationCampaign(
     copyDir: portableArtifactPath(rootDir, copyDir),
     copyReceipt,
     experimentIds,
+    archivedAnalysisIdentitySha256: archivedAnalysisIdentity,
     sourceAnalysisIdentitySha256: sourceAnalysisIdentity,
     copiedAnalysisIdentitySha256: copiedAnalysisIdentity,
     sourcePublicationIdentitySha256: sourcePublicationIdentity,
@@ -180,6 +190,16 @@ export function assertCorePublicationSelection(
     }>;
   };
   const selected = new Set(experimentIds);
+  const allIds = (resolved.experiments ?? [])
+    .map(experiment => experiment.experimentId)
+    .filter((value): value is string => Boolean(value));
+  const missingIds = allIds.filter(id => !selected.has(id));
+  const unexpectedIds = [...selected].filter(id => !allIds.includes(id));
+  if (missingIds.length > 0 || unexpectedIds.length > 0) {
+    throw new Error(
+      'Publication finalization experiment IDs must exactly match the resolved campaign plan',
+    );
+  }
   const coreIds = (resolved.experiments ?? [])
     .filter(experiment =>
       experiment.experimentId

@@ -71,4 +71,28 @@ describe('publication campaign finalization', () => {
       fs.rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  it('requires the complete resolved experiment set', () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'dao-finalization-complete-'));
+    try {
+      fs.writeFileSync(path.join(directory, 'resolved-config.json'), JSON.stringify({
+        experiments: [
+          {
+            experimentId: 'rq1',
+            config: { research: { publicationRole: 'core-confirmatory' } },
+          },
+          {
+            experimentId: 'rq2',
+            config: { research: { publicationRole: 'core-confirmatory' } },
+          },
+        ],
+      }));
+      expect(() => assertCorePublicationSelection(directory, ['rq1']))
+        .toThrow('must exactly match');
+      expect(() => assertCorePublicationSelection(directory, ['rq1', 'rq2']))
+        .not.toThrow();
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
 });
