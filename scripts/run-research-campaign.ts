@@ -36,6 +36,7 @@ import {
 import { captureLlmProviderProvenance } from '../lib/research/llm-provenance';
 import { llmRunDiagnosticError } from '../lib/research/llm-run-diagnostics';
 import { campaignCheckpointDirectory } from '../lib/research/campaign-checkpoint';
+import { acquireCampaignExecutionLock } from '../lib/research/campaign-lock';
 
 interface Arguments {
   campaignId: string;
@@ -326,6 +327,8 @@ async function main(): Promise<void> {
   const args = parseArguments(process.argv.slice(2));
   const repositoryRoot = process.cwd();
   const artifactRoot = path.resolve(repositoryRoot, args.artifactRoot);
+  const campaignLock = acquireCampaignExecutionLock(artifactRoot, args.campaignId);
+  try {
   const validationReportPath = path.resolve(repositoryRoot, args.validationReport);
   const validation = loadValidationReport(validationReportPath);
   const experiments = loadExperimentConfigs(args.configDir, args.experimentIds);
@@ -668,6 +671,9 @@ async function main(): Promise<void> {
   transitionCampaign(campaignDir, 'verified');
   activeCampaignDir = null;
   console.log(`Verified campaign: ${campaignDir}`);
+  } finally {
+    campaignLock.release();
+  }
 }
 
 main().catch(error => {
