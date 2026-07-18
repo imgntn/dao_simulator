@@ -7,8 +7,17 @@ import {
 
 function fixture(): CalibrationValidationReport {
   return {
-    schemaVersion: '2.0.0',
+    schemaVersion: '3.0.0',
     timestamp: '2026-07-17T00:00:00.000Z',
+    provenance: {
+      gitSha: '0123456789abcdef0123456789abcdef01234567',
+      workingTreeClean: true,
+      configHash: 'a'.repeat(64),
+      launchCommand: ['node', 'scripts/run-calibration-validation.ts'],
+      nodeVersion: 'v24.0.0',
+      platform: 'win32',
+      arch: 'x64',
+    },
     config: {
       episodes: 30,
       stepsPerEpisode: 1440,
@@ -57,11 +66,13 @@ describe('calibration validation reports', () => {
     report.results[0].overall_score = Number.NaN;
     report.config.evaluationMode = 'aggregate_diagnostic';
     report.config.includeUncalibratedNull = false;
+    report.provenance.workingTreeClean = false;
     expect(calibrationValidationReportErrors(report)).toEqual(expect.arrayContaining([
       'Calibration validation status is not passed',
       'Calibration result fixture has non-finite overall_score',
       'Calibration publication report is not a temporal holdout evaluation',
       'Calibration publication report omits the uncalibrated null model',
+      'Calibration provenance is incomplete or not bound to a clean Git revision',
     ]));
   });
 

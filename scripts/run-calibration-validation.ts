@@ -12,6 +12,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import { BacktestRunner } from '../lib/research/backtest-runner';
 import { CalibrationLoader } from '../lib/digital-twins/calibration-loader';
 import { getGovernanceMapping } from '../lib/digital-twins/governance-mapping';
@@ -22,6 +23,7 @@ import {
   type CalibrationValidationReport,
   type CalibrationValidationResultRow,
 } from '../lib/research/calibration-validation-report';
+import { computeBaselineConfigHash } from '../lib/research/baseline-config';
 
 // =============================================================================
 // CONFIG
@@ -104,12 +106,41 @@ function writeTextAtomic(filePath: string, contents: string): void {
   fs.renameSync(temporary, filePath);
 }
 
+function collectGitProvenance(): CalibrationValidationReport['provenance'] {
+  const gitSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+  }).trim();
+  const workingTreeStatus = execFileSync('git', ['status', '--porcelain'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+  }).trim();
+  if (!/^[0-9a-f]{40}$/i.test(gitSha)) {
+    throw new Error(`Cannot bind calibration run to a full Git SHA: ${gitSha}`);
+  }
+  if (workingTreeStatus.length > 0) {
+    throw new Error(
+      'Publication calibration requires a clean Git worktree; commit or remove changes before running'
+    );
+  }
+  return {
+    gitSha,
+    workingTreeClean: true,
+    configHash: computeBaselineConfigHash(),
+    launchCommand: [...process.argv],
+    nodeVersion: process.version,
+    platform: process.platform,
+    arch: process.arch,
+  };
+}
+
 // =============================================================================
 // MAIN
 // =============================================================================
 
 async function main() {
   const config = parseArgs();
+  const provenance = collectGitProvenance();
   const runner = new BacktestRunner();
 
   // Discover available DAOs
@@ -133,6 +164,8 @@ async function main() {
   console.log(`  Output:   ${config.outputDir}`);
   console.log(`  Design:   ${config.evaluationMode}`);
   console.log(`  Null sim: ${config.includeUncalibratedNull ? 'enabled' : 'disabled'}`);
+  console.log(`  Git SHA:  ${provenance.gitSha}`);
+  console.log(`  Config:   ${provenance.configHash}`);
   console.log('='.repeat(70));
   console.log();
 
@@ -267,6 +300,7 @@ async function main() {
   const report: CalibrationValidationReport = {
     schemaVersion: CALIBRATION_VALIDATION_REPORT_SCHEMA_VERSION,
     timestamp: new Date().toISOString(),
+    provenance,
     config: {
       episodes: config.episodes,
       stepsPerEpisode: config.stepsPerEpisode,

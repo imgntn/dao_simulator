@@ -15,7 +15,10 @@ import {
   transitionCampaign,
   writeJsonAtomic,
 } from '../lib/research/campaign-manifest';
-import type { CalibrationValidationReport } from '../lib/research/calibration-validation-report';
+import {
+  CALIBRATION_VALIDATION_REPORT_SCHEMA_VERSION,
+  type CalibrationValidationReport,
+} from '../lib/research/calibration-validation-report';
 import { buildClaimRegistry } from '../lib/research/claim-registry';
 import type { ExperimentConfig, RunResult } from '../lib/research/experiment-config';
 import {
@@ -81,8 +84,17 @@ function createVerifiedFixture(
   };
   const campaignId = `verified-${experimentId}`;
   const calibrationReport: CalibrationValidationReport = {
-    schemaVersion: '2.0.0',
+    schemaVersion: CALIBRATION_VALIDATION_REPORT_SCHEMA_VERSION,
     timestamp: '2026-07-17T00:00:00.000Z',
+    provenance: {
+      gitSha: '0123456789abcdef0123456789abcdef01234567',
+      workingTreeClean: true,
+      configHash: 'a'.repeat(64),
+      launchCommand: ['node', 'scripts/run-calibration-validation.ts'],
+      nodeVersion: 'v24.0.0',
+      platform: 'win32',
+      arch: 'x64',
+    },
     config: {
       episodes: 2,
       stepsPerEpisode: 10,

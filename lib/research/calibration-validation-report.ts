@@ -1,4 +1,4 @@
-export const CALIBRATION_VALIDATION_REPORT_SCHEMA_VERSION = '2.0.0';
+export const CALIBRATION_VALIDATION_REPORT_SCHEMA_VERSION = '3.0.0';
 
 export interface CalibrationValidationResultRow {
   dao_id: string;
@@ -23,6 +23,15 @@ export interface CalibrationValidationResultRow {
 export interface CalibrationValidationReport {
   schemaVersion: string;
   timestamp: string;
+  provenance: {
+    gitSha: string;
+    workingTreeClean: boolean;
+    configHash: string;
+    launchCommand: string[];
+    nodeVersion: string;
+    platform: string;
+    arch: string;
+  };
   config: {
     episodes: number;
     stepsPerEpisode: number;
@@ -104,6 +113,23 @@ export function calibrationValidationReportErrors(
   }
   if (!Number.isFinite(report.averageScore)) {
     errors.push('Calibration average score is non-finite');
+  }
+  if (
+    !report.provenance
+    || !/^[0-9a-f]{40}$/i.test(report.provenance.gitSha ?? '')
+    || report.provenance.workingTreeClean !== true
+    || !/^[0-9a-f]{64}$/i.test(report.provenance.configHash ?? '')
+    || !Array.isArray(report.provenance.launchCommand)
+    || report.provenance.launchCommand.length < 2
+    || report.provenance.launchCommand.some(value => typeof value !== 'string' || value.length === 0)
+    || typeof report.provenance.nodeVersion !== 'string'
+    || report.provenance.nodeVersion.length === 0
+    || typeof report.provenance.platform !== 'string'
+    || report.provenance.platform.length === 0
+    || typeof report.provenance.arch !== 'string'
+    || report.provenance.arch.length === 0
+  ) {
+    errors.push('Calibration provenance is incomplete or not bound to a clean Git revision');
   }
   if (
     !report.config
