@@ -22,6 +22,12 @@ describe('campaign execution lock', () => {
   it('rejects a second live controller and permits a later owner after release', () => {
     const root = temporaryRoot();
     const first = acquireCampaignExecutionLock(root, 'campaign-1', () => true);
+    expect(first.path).toBe(path.join(
+      root,
+      'campaigns',
+      '.campaign-locks',
+      'campaign-1.lock.json',
+    ));
     expect(() => acquireCampaignExecutionLock(root, 'campaign-1', () => true))
       .toThrow('already running');
     first.release();
@@ -34,7 +40,7 @@ describe('campaign execution lock', () => {
 
   it('atomically replaces a stale lock', () => {
     const root = temporaryRoot();
-    const lockDirectory = path.join(root, '.campaign-locks');
+    const lockDirectory = path.join(root, 'campaigns', '.campaign-locks');
     const lockPath = path.join(lockDirectory, 'campaign-2.lock.json');
     fs.mkdirSync(lockDirectory, { recursive: true });
     fs.writeFileSync(lockPath, JSON.stringify({

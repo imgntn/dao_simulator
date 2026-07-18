@@ -25,7 +25,14 @@ export function acquireCampaignExecutionLock(
   if (!CAMPAIGN_ID_PATTERN.test(campaignId)) {
     throw new Error(`Invalid campaign ID: ${campaignId}`);
   }
-  const lockDirectory = path.join(path.resolve(artifactRoot), '.campaign-locks');
+  // Keep operational locks beside the immutable campaign directories. The
+  // repository ignores this whole subtree, so acquiring a lock cannot make a
+  // clean worktree appear dirty during provenance capture.
+  const lockDirectory = path.join(
+    path.resolve(artifactRoot),
+    'campaigns',
+    '.campaign-locks',
+  );
   const lockPath = path.join(lockDirectory, `${campaignId}.lock.json`);
   fs.mkdirSync(lockDirectory, { recursive: true });
 
