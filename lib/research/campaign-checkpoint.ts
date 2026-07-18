@@ -35,6 +35,7 @@ export function campaignCheckpointDirectory(
     `${readableSegment(experimentId)}-${sha256(experimentId).slice(0, 12)}`;
   return path.join(
     path.resolve(artifactRoot),
+    'campaigns',
     '.campaign-checkpoints',
     campaignId,
     experimentSegment,

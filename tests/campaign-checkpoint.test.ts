@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { campaignCheckpointDirectory } from '../lib/research/campaign-checkpoint';
 
 describe('campaignCheckpointDirectory', () => {
-  it('isolates checkpoints by campaign and experiment outside campaign artifacts', () => {
+  it('isolates checkpoints beside, but outside, immutable campaign artifacts', () => {
     const root = path.resolve('artifacts');
     const directory = campaignCheckpointDirectory(
       root,
@@ -12,11 +12,14 @@ describe('campaignCheckpointDirectory', () => {
     );
 
     expect(path.relative(root, directory).split(path.sep)).toEqual([
+      'campaigns',
       '.campaign-checkpoints',
       'core-confirmatory-20260718',
       expect.stringMatching(/^rq1-quorum-[a-f0-9]{12}$/),
     ]);
-    expect(directory).not.toContain(`${path.sep}campaigns${path.sep}`);
+    expect(directory).not.toContain(
+      `${path.sep}campaigns${path.sep}core-confirmatory-20260718${path.sep}`,
+    );
   });
 
   it('does not collide when experiment IDs have the same safe spelling', () => {
