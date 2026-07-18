@@ -59,6 +59,7 @@
     "campaign:copy-verify": "tsx scripts/copy-verify-campaign.ts",
     "campaign:finalize-publication": "tsx scripts/finalize-publication-campaign.ts",
     "campaign:finalize-analysis": "tsx scripts/finalize-campaign-analysis.ts",
+    "campaign:abort": "tsx scripts/abort-research-campaign.ts",
     "campaign:reanalyze": "tsx scripts/reanalyze-campaign.ts",
     "claims:audit": "tsx scripts/audit-claims.ts",
     "publication:generate": "tsx scripts/generate-publication-artifacts.ts",
