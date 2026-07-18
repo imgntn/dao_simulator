@@ -86,7 +86,7 @@ export function buildExperimentCatalog(
   return {
     schemaVersion: '1.1.0',
     generatedAt: new Date().toISOString(),
-    sourceRoot: path.resolve(rootDir),
+    sourceRoot: '.',
     experimentCount: entries.length,
     confirmatoryCount: entries.filter(entry => entry.classification === 'confirmatory').length,
     exploratoryCount: entries.filter(entry => entry.classification === 'exploratory').length,

@@ -71,7 +71,7 @@ const SECRET_RULES: SecretRule[] = [
 ];
 
 const PRIVATE_PATH_RULE = new RegExp(
-  String.raw`(?:[A-Za-z]:\\Users\\[^\\\r\n]+\\|(?<![A-Za-z0-9_.-])\/(?:Users|home)\/[^/\r\n]+\/)`,
+  String.raw`(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\\\r\n]+\\{1,2}|(?<![A-Za-z0-9_.-])\/(?:Users|home)\/[^/\r\n]+\/)`,
   'g',
 );
 const PRIVATE_PATH_HISTORY_PATTERN =
