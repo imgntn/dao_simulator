@@ -90,6 +90,41 @@ export const DEFAULT_BATCH_CONFIG: BatchConfig = {
   runTimeoutMs: 60000, // 1 minute per run
 };
 
+const CHECKPOINT_REPLACE_RETRY_DELAYS_MS = [25, 50, 100, 200, 400, 800, 1600];
+const TRANSIENT_CHECKPOINT_REPLACE_CODES = new Set(['EACCES', 'EBUSY', 'EPERM']);
+let checkpointTemporarySequence = 0;
+
+function isTransientCheckpointReplaceError(error: unknown): boolean {
+  return (
+    typeof error === 'object'
+    && error !== null
+    && 'code' in error
+    && TRANSIENT_CHECKPOINT_REPLACE_CODES.has(String(error.code))
+  );
+}
+
+async function replaceCheckpointFile(
+  temporaryPath: string,
+  checkpointPath: string
+): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.promises.rename(temporaryPath, checkpointPath);
+      return;
+    } catch (error) {
+      const delayMs = CHECKPOINT_REPLACE_RETRY_DELAYS_MS[attempt];
+      if (!isTransientCheckpointReplaceError(error) || delayMs === undefined) {
+        const detail = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `Checkpoint persistence failed after ${attempt + 1} replace attempts: ${detail}`,
+          { cause: error }
+        );
+      }
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 // =============================================================================
 // BATCH RUNNER CLASS
 // =============================================================================
@@ -286,30 +321,44 @@ export class BatchRunner {
 
       // Submit all tasks and track progress
       let checkpointCounter = 0;
+      let checkpointFailure: unknown;
       const taskPromises = workerTasks.map(async (workerTask, index) => {
+        let result: RunResult;
         try {
-          const result = await pool.submit(workerTask);
-          this.completedResults.push(result);
-          this.completedCount++;
-          this.failedRunIds.delete(tasks[index].id);
-
-          // Report progress
-          this.reportProgress(totalRuns);
-
-          // Checkpoint periodically
-          checkpointCounter++;
-          if (checkpointInterval && checkpointCounter % checkpointInterval === 0) {
-            await this.saveCheckpoint(tasks.map((t) => t.id), totalRuns);
-          }
-
-          return { success: true, taskId: tasks[index].id, result };
+          result = await pool.submit(workerTask);
         } catch (error) {
+          if (checkpointFailure !== undefined) {
+            throw checkpointFailure;
+          }
           console.error(`Task ${tasks[index].id} failed:`, (error as Error)?.message || error);
           if ((error as Error)?.stack) console.error((error as Error).stack);
           this.failedRunIds.add(tasks[index].id);
           this.reportProgress(totalRuns);
           return { success: false, taskId: tasks[index].id };
         }
+
+        this.completedResults.push(result);
+        this.completedCount++;
+        this.failedRunIds.delete(tasks[index].id);
+
+        // Report progress
+        this.reportProgress(totalRuns);
+
+        // Checkpoint persistence is infrastructure, not simulation execution.
+        // A persistence failure must abort the batch rather than misclassify a
+        // successfully simulated task as a failed scientific run.
+        checkpointCounter++;
+        if (checkpointInterval && checkpointCounter % checkpointInterval === 0) {
+          try {
+            await this.saveCheckpoint(tasks.map((t) => t.id), totalRuns);
+          } catch (error) {
+            checkpointFailure = error;
+            await pool.forceShutdown();
+            throw error;
+          }
+        }
+
+        return { success: true, taskId: tasks[index].id, result };
       });
 
       // Wait for all tasks
@@ -445,7 +494,7 @@ export class BatchRunner {
       ...allTaskIds,
       ...this.completedResults.map(result => result.runId),
     ]);
-    this.checkpointWrite = this.checkpointWrite.then(async () => {
+    const checkpointOperation = this.checkpointWrite.then(async () => {
       const checkpointPath = this.getCheckpointPath();
       const dir = path.dirname(checkpointPath);
       await fs.promises.mkdir(dir, { recursive: true });
@@ -463,11 +512,22 @@ export class BatchRunner {
         failedRunIds: Array.from(this.failedRunIds).filter(id => expectedIds.has(id)),
         timestamp: new Date().toISOString(),
       };
-      const temporaryPath = `${checkpointPath}.tmp`;
-      await fs.promises.writeFile(temporaryPath, JSON.stringify(checkpoint, null, 2));
-      await fs.promises.rename(temporaryPath, checkpointPath);
+      const temporaryPath =
+        `${checkpointPath}.${process.pid}.${checkpointTemporarySequence++}.tmp`;
+      try {
+        await fs.promises.writeFile(temporaryPath, JSON.stringify(checkpoint, null, 2));
+        await replaceCheckpointFile(temporaryPath, checkpointPath);
+      } finally {
+        await fs.promises.unlink(temporaryPath).catch(error => {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        });
+      }
     });
-    await this.checkpointWrite;
+    // Keep the serialization tail recoverable. The caller still receives the
+    // current failure, while a later explicit save is not chained to a
+    // permanently rejected promise.
+    this.checkpointWrite = checkpointOperation.catch(() => undefined);
+    await checkpointOperation;
   }
 
   /**

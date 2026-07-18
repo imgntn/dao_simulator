@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,6 +61,10 @@ function observedValues(summaries: MetricsSummary[]): unknown {
 }
 
 describe('experiment execution equivalence', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('executes each horizon-sensitivity condition for its declared number of steps', async () => {
     const config = makeConfig(1);
     config.sweep = {
@@ -156,6 +160,71 @@ describe('experiment execution equivalence', () => {
         expect(resumed.results.map(result => result.runId)).toEqual(
           tasks.map(task => task.id)
         );
+      } finally {
+        await fs.rm(checkpointDir, { recursive: true, force: true });
+      }
+    },
+    30_000
+  );
+
+  it(
+    'retries a transient Windows checkpoint replace without failing a scientific run',
+    async () => {
+      const config = makeConfig(2);
+      config.sweep = {
+        parameter: 'simulation.voting_activity',
+        values: [0.1],
+      };
+      config.execution.runsPerConfig = 2;
+      const checkpointDir = await fs.mkdtemp(join(tmpdir(), 'dao-sim-checkpoint-retry-'));
+      const transientError = Object.assign(
+        new Error('operation not permitted during replace'),
+        { code: 'EPERM' }
+      );
+      const rename = vi.spyOn(fs, 'rename');
+      rename.mockRejectedValueOnce(transientError);
+
+      try {
+        const result = await new BatchRunner(config, {
+          concurrency: 2,
+          checkpointDir,
+          checkpointInterval: 1,
+        }).run();
+
+        expect(result.failedRunIds).toEqual([]);
+        expect(result.results).toHaveLength(2);
+        expect(rename).toHaveBeenCalledTimes(3);
+      } finally {
+        await fs.rm(checkpointDir, { recursive: true, force: true });
+      }
+    },
+    30_000
+  );
+
+  it(
+    'treats an unrecoverable checkpoint replace as a fatal infrastructure error',
+    async () => {
+      const config = makeConfig(2);
+      config.sweep = {
+        parameter: 'simulation.voting_activity',
+        values: [0.1],
+      };
+      config.execution.runsPerConfig = 1;
+      const checkpointDir = await fs.mkdtemp(join(tmpdir(), 'dao-sim-checkpoint-fatal-'));
+      const persistentError = Object.assign(
+        new Error('operation not permitted during replace'),
+        { code: 'EPERM' }
+      );
+      vi.spyOn(fs, 'rename').mockRejectedValue(persistentError);
+
+      try {
+        await expect(
+          new BatchRunner(config, {
+            concurrency: 2,
+            checkpointDir,
+            checkpointInterval: 1,
+          }).run()
+        ).rejects.toThrow('Checkpoint persistence failed after 8 replace attempts');
       } finally {
         await fs.rm(checkpointDir, { recursive: true, force: true });
       }
