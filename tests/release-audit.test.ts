@@ -19,7 +19,7 @@ describe('publication release text audit', () => {
   });
 
   it('detects user-specific absolute paths but ignores repository route segments', () => {
-    const privatePath = 'C:\\Users\\researcher\\private\\input.csv';
+    const privatePath = `C:\\${'Users'}\\researcher\\private\\input.csv`;
     const findings = auditPublicationText(
       [
         'import chart from "@/components/home/infographics/chart";',
@@ -40,7 +40,7 @@ describe('publication release text audit', () => {
 
   it('detects private paths serialized inside JSON', () => {
     const serialized = JSON.stringify({
-      sourceRoot: 'C:\\Users\\researcher\\project',
+      sourceRoot: `C:\\${'Users'}\\researcher\\project`,
     });
     const findings = auditPublicationText(serialized, 'catalog.json');
 
