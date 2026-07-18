@@ -70,7 +70,7 @@ function createSourceCampaign(): { campaignDir: string; outputDir: string } {
   };
   const tasks = [false, true].flatMap(policy =>
     [101, 202].map((seed, runIndex) => {
-      const runId = `run-${policy}-${seed}`;
+      const runId = `run-${policy ? 'a-treatment' : 'z-reference'}-${seed}`;
       const runConfig = { policy };
       return {
         runId,
@@ -150,6 +150,16 @@ describe('campaign reanalysis', () => {
     expect(manifest.sourceRuns).toHaveLength(4);
     expect(manifest.designInputs).toEqual([]);
     expect(verifyCampaignReanalysis(outputDir)).toEqual({ valid: true, errors: [] });
+    const analysis = JSON.parse(
+      fs.readFileSync(path.join(outputDir, 'analysis.json'), 'utf8'),
+    ) as {
+      experiments: Array<{
+        referenceCondition: { factors: { policy: boolean } };
+        pairedEffects: Array<{ meanDifference: number }>;
+      }>;
+    };
+    expect(analysis.experiments[0].referenceCondition.factors.policy).toBe(false);
+    expect(analysis.experiments[0].pairedEffects[0].meanDifference).toBeCloseTo(0.2);
 
     fs.appendFileSync(path.join(outputDir, 'analysis.json'), '\n');
     expect(verifyCampaignReanalysis(outputDir).errors).toContain(

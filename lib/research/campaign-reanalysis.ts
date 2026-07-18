@@ -189,16 +189,26 @@ export function reanalyzeCampaign(
       throw new Error(`Duplicate task identifier in source plan: ${experimentId}`);
     }
     const indexedRuns = sourceManifest.runs
-      .filter(run => run.experimentId === experimentId)
-      .sort((left, right) => left.runId.localeCompare(right.runId));
+      .filter(run => run.experimentId === experimentId);
     if (indexedRuns.length !== tasks.size) {
       throw new Error(
         `Source experiment ${experimentId} has ${indexedRuns.length} indexed runs for ${tasks.size} tasks`
       );
     }
-    const results = indexedRuns.map(runArtifact =>
-      loadBoundRun(campaignDir, runArtifact, tasks)
-    );
+    const indexedRunsById = new Map(indexedRuns.map(run => [run.runId, run]));
+    if (indexedRunsById.size !== indexedRuns.length) {
+      throw new Error(`Duplicate indexed run identifier in source campaign: ${experimentId}`);
+    }
+    // The resolved task plan is the canonical condition order used by the
+    // original campaign analysis. Lexicographic run-ID ordering can reverse
+    // reference and treatment conditions, changing every effect sign.
+    const results = experiment.tasks.map(task => {
+      const runArtifact = indexedRunsById.get(task.runId);
+      if (!runArtifact) {
+        throw new Error(`Planned run is absent from source campaign: ${task.runId}`);
+      }
+      return loadBoundRun(campaignDir, runArtifact, tasks);
+    });
     for (const { result, binding } of results) sourceRuns.push(binding);
     analysisInputs.push({
       config: experiment.config,

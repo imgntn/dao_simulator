@@ -181,13 +181,33 @@ export function assertCorePublicationSelection(
   campaignDir: string,
   experimentIds: string[],
 ): void {
+  const resolved = assertExactCampaignSelection(campaignDir, experimentIds);
+  const selected = new Set(experimentIds);
+  const coreIds = resolved
+    .filter(experiment =>
+      experiment.experimentId
+      && selected.has(experiment.experimentId)
+      && experiment.config?.research?.publicationRole === 'core-confirmatory'
+    )
+    .map(experiment => experiment.experimentId!);
+  if (coreIds.length === 0) {
+    throw new Error('Publication finalization requires at least one selected core-confirmatory experiment');
+  }
+}
+
+export interface ResolvedCampaignExperiment {
+  experimentId?: string;
+  config?: { research?: { publicationRole?: string } };
+}
+
+export function assertExactCampaignSelection(
+  campaignDir: string,
+  experimentIds: string[],
+): ResolvedCampaignExperiment[] {
   const resolved = JSON.parse(
     fs.readFileSync(path.join(campaignDir, 'resolved-config.json'), 'utf8'),
   ) as {
-    experiments?: Array<{
-      experimentId?: string;
-      config?: { research?: { publicationRole?: string } };
-    }>;
+    experiments?: ResolvedCampaignExperiment[];
   };
   const selected = new Set(experimentIds);
   const allIds = (resolved.experiments ?? [])
@@ -200,16 +220,7 @@ export function assertCorePublicationSelection(
       'Publication finalization experiment IDs must exactly match the resolved campaign plan',
     );
   }
-  const coreIds = (resolved.experiments ?? [])
-    .filter(experiment =>
-      experiment.experimentId
-      && selected.has(experiment.experimentId)
-      && experiment.config?.research?.publicationRole === 'core-confirmatory'
-    )
-    .map(experiment => experiment.experimentId!);
-  if (coreIds.length === 0) {
-    throw new Error('Publication finalization requires at least one selected core-confirmatory experiment');
-  }
+  return resolved.experiments ?? [];
 }
 
 function runTsx(
