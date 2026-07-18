@@ -6,11 +6,13 @@ import {
   verifyCampaign,
   writeJsonAtomic,
 } from './campaign-manifest';
+import { portableArtifactPath } from './portable-path';
 
 export interface CampaignCopyOptions {
   sourceDir: string;
   destinationDir: string;
   receiptPath?: string;
+  receiptBaseDir?: string;
   now?: () => Date;
 }
 
@@ -147,8 +149,11 @@ export function copyVerifiedCampaign(options: CampaignCopyOptions): CampaignCopy
     schemaVersion: '1.0.0',
     campaignId: sourceManifest.campaignId,
     campaignIdentitySha256: sourceManifest.identitySha256,
-    sourceDir,
-    destinationDir,
+    sourceDir: portableArtifactPath(options.receiptBaseDir ?? process.cwd(), sourceDir),
+    destinationDir: portableArtifactPath(
+      options.receiptBaseDir ?? process.cwd(),
+      destinationDir,
+    ),
     sourceManifestSha256,
     destinationManifestSha256,
     copiedAt: (options.now ?? (() => new Date()))().toISOString(),

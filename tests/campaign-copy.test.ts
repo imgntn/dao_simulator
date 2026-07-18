@@ -58,6 +58,9 @@ describe('copyVerifiedCampaign', () => {
     expect(receipt.sourceManifestSha256).toBe(receipt.destinationManifestSha256);
     expect(receipt.fileCount).toBeGreaterThanOrEqual(2);
     expect(receipt.readOnlyFileCount).toBe(receipt.fileCount);
+    expect(receipt.sourceDir).toMatch(/^external\//);
+    expect(receipt.destinationDir).toBe('external/campaign-copy');
+    expect(JSON.stringify(receipt)).not.toContain(temporaryRoot);
     expect(verifyCampaign(destinationDir)).toEqual({ valid: true, errors: [] });
     expect(fs.existsSync(`${destinationDir}.copy-receipt.json`)).toBe(true);
   });

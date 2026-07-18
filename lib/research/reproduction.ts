@@ -7,6 +7,7 @@ import {
   verifyPublicationBundle,
 } from './publication-artifacts';
 import { verifyCampaign } from './campaign-manifest';
+import { portableArtifactPath } from './portable-path';
 
 export type ReproductionProfile = 'artifacts' | 'full';
 
@@ -202,8 +203,8 @@ export function runReproduction(
   const buildReport = (passed: boolean): ReproductionReport => ({
     schemaVersion: '1.0.0',
     profile: options.profile,
-    campaignDir: options.campaignDir,
-    outputDir: options.outputDir,
+    campaignDir: portableArtifactPath(options.rootDir, options.campaignDir),
+    outputDir: portableArtifactPath(options.rootDir, options.outputDir),
     campaignIdentitySha256: campaignIdentity,
     publicationBundleIdentitySha256: bundleIdentity,
     sourceGitSha,
