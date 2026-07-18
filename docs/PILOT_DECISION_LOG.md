@@ -152,6 +152,42 @@ model-behavior boundary, not evidence that delegation depth is generally
 irrelevant. The publication robustness appendix must state that boundary
 and must not promote these contrasts to a confirmatory real-world claim.
 
+## Calibration-semantics amendment and held-out decision (2026-07-18)
+
+Before the post-fix publication holdout, code review found two
+training-grounded semantic defects. Empirically observed zero proposal and
+participation rates were forced above zero, and calibrated cluster
+participation rates already containing historical fatigue were multiplied by
+fatigue a second time. The fixes preserve exact observed zeros and use the
+calibrated per-proposal participation probability directly. Unit tests freeze
+both semantics. The decision preceded the post-fix full holdout; it was not
+selected from its results.
+
+The clean, provenance-bound run at commit
+`c4344f749ce0fe8b4c7bc19b5c219cbb0b412f10` used 14 DAOs, 30 episodes,
+1,440 steps, seed 42, a chronological 2023-2024 training / 2025 holdout
+design, and a paired uncalibrated null. It completed all 840 trajectories
+without an execution failure. Its artifact is
+`results/calibration/runs/temporal-holdout-c4344f749-20260718/validation_summary.json`.
+The summary JSON SHA-256 is
+`7b25d4f1089a6aa6d886b2faa62f8e2bbdf0f19566854ba118728630148b57b0`;
+the companion CSV SHA-256 is
+`1e79c1699d9ee541b216add8ee46b144f4c69ba4902f6b0a813aa47dad5fa829`.
+
+The mean held-out composite score increased from 0.423854 to 0.473168.
+Curve increased from 0.414955 to 0.764395 and Maker/Sky from 0.421862 to
+0.771963 because both now preserve their observed zero proposal cadence.
+SushiSwap changed from 0.423818 to 0.414641; the remaining changes were zero
+or below 0.000023. Calibrated simulations beat persistence for 5/14 DAOs and
+the uncalibrated null for 8/14. Mean skill was -0.027276 versus persistence
+and +0.173162 versus the uncalibrated null.
+
+Decision: proceed with the frozen confirmatory mechanism campaign, but
+restrict the empirical claim. Calibration is evidence of heterogeneous,
+conditional generative fidelity, not universal predictive accuracy. The
+manuscript must include the two null comparisons and negative DAO cases; it
+may not use the legacy 0.850/0.856 headline.
+
 ## Freeze rule
 
 The endpoints, SOEIs, model families, multiplicity correction, and replicate

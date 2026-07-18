@@ -389,7 +389,7 @@ The order is mandatory unless a documented dependency requires otherwise. A phas
 317. Verify input and calibration hashes.
 318. Run correctness gates again.
 319. Run full calibration and held-out validation.
-320. Stop if calibration gates fail.
+320. Stop if calibration execution, provenance, source separation, uncertainty, or null-comparison gates fail; if predictive skill is heterogeneous, continue only under a documented mechanistic/generative claim restriction with all negative cases retained.
 321. Run non-LLM primary experiments first.
 322. Use the frozen paired seed schedule.
 323. Monitor failures without modifying completed artifacts.
@@ -506,7 +506,7 @@ The order is mandatory unless a documented dependency requires otherwise. A phas
 
 ## Full-campaign stop/go criteria
 
-The full campaign may begin only when corrected metrics have golden tests; token and treasury ledgers reconcile; nontrivial replay, sequential/parallel/resume, and city-order tests pass; validation is entirely meaningful and green; calibration passes held-out evaluation and null-model comparison; run counts and manifests verify exactly; pilot variance supports the design; and the release candidate is frozen and clean.
+The full campaign may begin only when corrected metrics have golden tests; token and treasury ledgers reconcile; nontrivial replay, sequential/parallel/resume, and city-order tests pass; validation is entirely meaningful and green; calibration executes on held-out data with uncertainty and explicit null-model comparisons; any heterogeneous or negative predictive skill narrows the paper to a documented mechanistic/generative claim rather than being hidden; run counts and manifests verify exactly; pilot variance supports the design; and the release candidate is frozen and clean.
 
 ## Submission stop/go criteria
 

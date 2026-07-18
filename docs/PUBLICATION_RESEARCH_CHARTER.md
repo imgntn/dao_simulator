@@ -11,6 +11,21 @@ The paper will present and evaluate a historically calibrated, reproducible mult
 
 The paper will not claim that the simulator predicts every DAO or that simulated treatment effects transfer unconditionally to deployed governance systems. Findings are conditional on documented model structure, calibration data, intervention definitions, and uncertainty.
 
+### Held-out validation claim boundary (2026-07-18)
+
+The frozen publication-scale temporal holdout evaluated 14 DAOs with 30
+episodes of 1,440 steps per DAO and a paired uncalibrated simulator null
+(840 trajectories total). The mean composite held-out similarity score was
+0.473. The calibrated simulator outperformed historical persistence for 5 of
+14 DAOs and the uncalibrated simulator for 8 of 14 DAOs; mean skill was
+-0.027 versus persistence and +0.173 versus the uncalibrated null.
+
+These results support describing the system as a historically conditioned
+mechanistic or generative simulator with DAO-dependent held-out fidelity.
+They do not support a universal forecasting-accuracy claim. The paper must
+report the composite score, its metric construction, per-DAO uncertainty,
+both null comparisons, and failure cases together.
+
 ## Confirmatory research questions
 
 1. **Quorum and participation:** How do quorum and participation rules affect proposal completion, representativeness, and governance failure rates across calibrated DAO contexts?

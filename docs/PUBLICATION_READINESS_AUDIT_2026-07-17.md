@@ -172,6 +172,22 @@ The 14-DAO digital-twin layer is a major strength, but publication claims should
 
 Freeze dated source snapshots with licenses and hashes. Report uncertainty and performance per DAO, not only a pooled score. The manuscript currently labels values “reasonable” even where simulator values fall outside its own empirical ranges.
 
+#### Resolution update — 2026-07-18
+
+Chronological train/holdout profiles are now separately hashed and bound to
+the calibration configuration. A clean full run at
+`c4344f749ce0fe8b4c7bc19b5c219cbb0b412f10` completed 14/14 DAOs with
+30 episodes of 1,440 steps and a paired uncalibrated null. The mean held-out
+composite score was 0.473; calibrated simulations beat persistence in 5/14
+DAOs and the uncalibrated simulator in 8/14. Mean skill was -0.027 versus
+persistence and +0.173 versus the uncalibrated null.
+
+The result resolves the provenance and out-of-sample execution gap but does
+not establish universal forecasting skill. Publication is therefore
+permitted to proceed only under the narrower mechanistic/generative claim
+defined in the research charter, with per-DAO uncertainty, null comparisons,
+and negative cases shown.
+
 ## Manuscript assessment
 
 The current manuscript is a useful scaffold, not a defensible submission draft.
