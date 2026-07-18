@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "validate:env": "tsx scripts/validate-env.ts",
     "audit:moderate": "npm audit --audit-level=moderate",
+    "audit:release": "tsx scripts/audit-publication-release.ts",
     "verify": "npm run lint && npm run typecheck && npm run validate:env && npm test && npm run build && npm run test:e2e:smoke && npm run test:e2e:api && npm run audit:moderate",
     "test": "npm run test:unit",
     "test:unit": "vitest run --coverage",
