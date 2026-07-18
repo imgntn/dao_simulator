@@ -6,13 +6,16 @@ import { describe, expect, it } from 'vitest';
 import {
   copyFileAtomic,
   canonicalJson,
+  collectProvenance,
   createCampaign,
   indexRunArtifact,
   indexRunArtifacts,
   indexCampaignArtifact,
   loadCampaign,
   recordFailedRun,
+  resolveFailedRun,
   renameAtomicWithRetry,
+  assertResumeIdentity,
   sha256,
   transitionCampaign,
   verifyCampaign,
@@ -188,6 +191,39 @@ describe('campaign manifests', () => {
     transitionCampaign(campaignDir, 'running');
     recordFailedRun(campaignDir);
     expect(() => transitionCampaign(campaignDir, 'completed')).toThrow(/exact successful run accounting/);
+  });
+
+  it('allows an explicit identity-matched retry to resolve failed-run accounting', () => {
+    const root = fixtureRepo();
+    const options = {
+      rootDir: root,
+      campaignId: 'retry-accounting',
+      resolvedConfig: { profile: 'fixture' },
+      expectedRuns: 1,
+      workerCount: 1,
+      command: ['node', 'campaign', '--campaign-id', 'retry-accounting'],
+    };
+    const originalProvenance = collectProvenance(options);
+    const manifest = createCampaign(options);
+    const campaignDir = path.join(root, 'campaigns', manifest.campaignId);
+    transitionCampaign(campaignDir, 'validating');
+    transitionCampaign(campaignDir, 'running');
+    recordFailedRun(campaignDir, { runId: 'run-0', experimentId: 'experiment' });
+    transitionCampaign(campaignDir, 'partial');
+    transitionCampaign(campaignDir, 'failed');
+
+    expect(assertResumeIdentity(campaignDir, originalProvenance).campaignId)
+      .toBe('retry-accounting');
+    transitionCampaign(campaignDir, 'running');
+    resolveFailedRun(campaignDir, 'run-0');
+
+    expect(loadCampaign(campaignDir).accounting).toEqual({
+      expected: 1,
+      attempted: 0,
+      completed: 0,
+      skipped: 0,
+      failed: 0,
+    });
   });
 
   it('verifies every indexed run against the resolved condition and seed plan', () => {

@@ -461,6 +461,8 @@ export interface RunResult {
 
   // Optional raw data
   timeline?: TimelineEntry[];
+  /** Complete successful LLM response cache and request/error telemetry for archival research runs. */
+  llmDiagnostics?: import('./llm-run-diagnostics').LlmRunDiagnostics;
 
   // Execution metadata
   startedAt: string;

@@ -182,7 +182,7 @@ function packageVersion(rootDir: string): string {
   return parsed.version;
 }
 
-function collectProvenance(options: CreateCampaignOptions): CampaignProvenance {
+export function collectProvenance(options: CreateCampaignOptions): CampaignProvenance {
   const status = git(options.rootDir, ['status', '--porcelain']);
   const gitDirty = status.length > 0;
   if (gitDirty && !options.allowDirty) {
@@ -267,7 +267,7 @@ const ALLOWED_TRANSITIONS: Record<CampaignState, CampaignState[]> = {
   validating: ['running', 'failed'],
   running: ['partial', 'failed', 'completed'],
   partial: ['running', 'failed'],
-  failed: [],
+  failed: ['running'],
   completed: ['verified', 'failed'],
   verified: [],
 };
@@ -404,9 +404,26 @@ export function recordFailedRun(
   return manifest;
 }
 
+export function resolveFailedRun(campaignDir: string, runId: string): CampaignManifest {
+  const manifest = loadCampaign(campaignDir);
+  if (manifest.state !== 'running') {
+    throw new Error('Failed runs may only be resolved while running');
+  }
+  const index = manifest.failedRuns.findIndex(entry => entry.runId === runId);
+  if (index < 0) return manifest;
+  manifest.failedRuns.splice(index, 1);
+  manifest.accounting.failed -= 1;
+  manifest.accounting.attempted -= 1;
+  if (manifest.accounting.failed < 0 || manifest.accounting.attempted < 0) {
+    throw new Error('Failed-run accounting underflow');
+  }
+  saveCampaign(campaignDir, manifest);
+  return manifest;
+}
+
 export function assertResumeIdentity(campaignDir: string, provenance: CampaignProvenance): CampaignManifest {
   const manifest = loadCampaign(campaignDir);
-  if (!['created', 'validating', 'running', 'partial'].includes(manifest.state)) {
+  if (!['created', 'validating', 'running', 'partial', 'failed'].includes(manifest.state)) {
     throw new Error(`Campaign state cannot be resumed: ${manifest.state}`);
   }
   if (identityFor(provenance) !== manifest.identitySha256) {

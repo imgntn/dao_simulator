@@ -13,6 +13,7 @@ import type { RunResult, MetricConfig, BuiltinMetricType, TimelineEntry, Simulat
 import { extractBuiltinMetric } from './builtin-metric-extractor';
 import { assertFiniteMetricRecord } from './metric-validation';
 import { runLearningEpisodes } from './learning-episodes';
+import { collectLlmRunDiagnostics } from './llm-run-diagnostics';
 import { sampleTimeline } from './timeline-sampling';
 
 // =============================================================================
@@ -259,6 +260,7 @@ async function runSimulation(task: WorkerTask): Promise<RunResult> {
     seed: task.seed,
     metrics,
     timeline,
+    llmDiagnostics: collectLlmRunDiagnostics(simulation),
     startedAt: new Date(runStartTime).toISOString(),
     completedAt: new Date(runEndTime).toISOString(),
     durationMs: runEndTime - runStartTime,

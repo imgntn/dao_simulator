@@ -51,6 +51,7 @@ import {
 } from './metric-registry';
 import { validateExperimentConfig } from './experiment-config-validator';
 import { runLearningEpisodes } from './learning-episodes';
+import { collectLlmRunDiagnostics } from './llm-run-diagnostics';
 import { sampleTimeline } from './timeline-sampling';
 import { campaignConditionId } from './condition-identity';
 
@@ -563,6 +564,7 @@ export class ExperimentRunner {
       seed,
       metrics,
       timeline,
+      llmDiagnostics: collectLlmRunDiagnostics(simulation),
       startedAt: new Date(runStartTime).toISOString(),
       completedAt: new Date(runEndTime).toISOString(),
       durationMs: runEndTime - runStartTime,

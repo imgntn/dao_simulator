@@ -275,3 +275,6 @@ export {
   setupValidationLlmCache,
 } from './validation-cost-control';
 export * from './confirmatory-analysis';
+export * from './campaign-copy';
+export * from './llm-provenance';
+export * from './llm-run-diagnostics';
