@@ -1,18 +1,18 @@
 {
-  "version": 1,
-  "generatedAt": "2026-07-17T22:04:03.913Z",
-  "gitSha": "5829bdbea511af349fef6aed168d03912ca9baf9",
-  "configHash": "f2af9efb7755ff7d7104398740d2a13ef5c6793a4b6dfc6e92461fa803f5cec5",
-  "description": "Publication-readiness baseline regenerated after chronological holdout and missing-data schema correction",
+  "version": 4,
+  "generatedAt": "2026-07-18T07:10:28.224Z",
+  "gitSha": "7feb4c20bc07b5b480be4b2a06491dfd82342142",
+  "configHash": "385c7bdc842d39666688f237f8752b38fee4ec1d563432ebb3f18f00dd4826a3",
+  "description": "Post-fix temporal baseline preserving observed zero rates and calibrated participation without double-counting fatigue",
   "perDao": {
     "aave": {
       "daoId": "aave",
-      "score": 0.44059060879037243,
-      "passRate": 0.8903650710102322,
-      "participation": 0.025635570546451804,
+      "score": 0.31076130573001076,
+      "passRate": 1,
+      "participation": 0.02535620316698864,
       "proposalFrequency": 29.9,
-      "priceLevelError": 0.6193782854482545,
-      "voterConcentration": 0.8704795887263584,
+      "priceLevelError": 0.6193769109711139,
+      "voterConcentration": 0.8709374999740769,
       "forumActivity": 0.1,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -24,11 +24,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.44059060879037243,
-          "stdDev": 0.02995511384716999,
-          "ci95Lower": 0.41916349997707153,
-          "ci95Upper": 0.46201771760367333,
-          "standardError": 0.009472638732670612,
+          "mean": 0.31076130573001076,
+          "stdDev": 0.08908997669898441,
+          "ci95Lower": 0.24703460334981164,
+          "ci95Upper": 0.3744880081102099,
+          "standardError": 0.028172724306011986,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -40,35 +40,35 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.0674852628715623,
-          "stdDev": 0.05914322207990558,
-          "ci95Lower": 0.025179689888567815,
-          "ci95Upper": 0.10979083585455679,
-          "standardError": 0.018702728993366263,
+          "mean": 0.714201927105153,
+          "stdDev": 0.46017861640601565,
+          "ci95Lower": 0.38503284640684954,
+          "ci95Upper": 1.0433710078034564,
+          "standardError": 0.14552125583479372,
           "sampleSize": 10
         },
         "participation_rate_error": {
-          "mean": 0.7558517090814114,
-          "stdDev": 0.029121474532421362,
-          "ci95Lower": 0.7350209084777637,
-          "ci95Upper": 0.7766825096850591,
-          "standardError": 0.009209018834503847,
+          "mean": 0.7585123507905844,
+          "stdDev": 0.0279455233053728,
+          "ci95Lower": 0.7385227165744077,
+          "ci95Upper": 0.7785019850067612,
+          "standardError": 0.00883715040502952,
           "sampleSize": 10
         },
         "price_level_error": {
-          "mean": 0.6193782854482545,
-          "stdDev": 0.0037072701179701978,
-          "ci95Lower": 0.6167264484155752,
-          "ci95Upper": 0.6220301224809337,
-          "standardError": 0.001172341747426695,
+          "mean": 0.6193769109711139,
+          "stdDev": 0.00370657618222909,
+          "ci95Lower": 0.6167255703156713,
+          "ci95Upper": 0.6220282516265565,
+          "standardError": 0.001172122305677525,
           "sampleSize": 10
         },
         "voter_concentration_error": {
-          "mean": 0.12646303188524005,
-          "stdDev": 0.006045872644706915,
-          "ci95Lower": 0.1221383756115089,
-          "ci95Upper": 0.1307876881589712,
-          "standardError": 0.0019118728000579795,
+          "mean": 0.12600351231903972,
+          "stdDev": 0.006091864408405436,
+          "ci95Lower": 0.1216459578052848,
+          "ci95Upper": 0.13036106683279466,
+          "standardError": 0.001926416672747537,
           "sampleSize": 10
         },
         "forum_activity_error": {
@@ -83,8 +83,8 @@
     },
     "arbitrum": {
       "daoId": "arbitrum",
-      "score": 0.4294198837382992,
-      "passRate": 0.6811752136752136,
+      "score": 0.3206697955260737,
+      "passRate": 0.20974358974358975,
       "participation": 0.034605739553656215,
       "proposalFrequency": 13,
       "priceLevelError": 0.5912114866783422,
@@ -100,11 +100,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.4294198837382992,
-          "stdDev": 0.048733885142720174,
-          "ci95Lower": 0.3945601844837551,
-          "ci95Upper": 0.4642795829928433,
-          "standardError": 0.015411007628003568,
+          "mean": 0.3206697955260737,
+          "stdDev": 0.05662250120359246,
+          "ci95Lower": 0.280167312352061,
+          "ci95Upper": 0.36117227870008645,
+          "standardError": 0.017905607061897758,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -116,11 +116,11 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.20885207162631086,
-          "stdDev": 0.14889832454430088,
-          "ci95Lower": 0.102344027009737,
-          "ci95Upper": 0.31536011624288474,
-          "standardError": 0.04708578453429437,
+          "mean": 0.7526025126874384,
+          "stdDev": 0.1363381990438752,
+          "ci95Lower": 0.6550788163587533,
+          "ci95Upper": 0.8501262090161235,
+          "standardError": 0.04311392410640364,
           "sampleSize": 10
         },
         "participation_rate_error": {
@@ -159,12 +159,12 @@
     },
     "balancer": {
       "daoId": "balancer",
-      "score": 0.3709004006472765,
+      "score": 0.36994590194002896,
       "passRate": null,
-      "participation": 0.05359070407975038,
+      "participation": 0.052907890166830354,
       "proposalFrequency": 22,
-      "priceLevelError": 1.8113029391020419,
-      "voterConcentration": 0.870386835336513,
+      "priceLevelError": 1.8113065936348618,
+      "voterConcentration": 0.8706376607568806,
       "forumActivity": 33.9,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -175,11 +175,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.3709004006472765,
-          "stdDev": 0.03965424391213586,
-          "ci95Lower": 0.342535434199493,
-          "ci95Upper": 0.39926536709505994,
-          "standardError": 0.012539772965421518,
+          "mean": 0.36994590194002896,
+          "stdDev": 0.03964873264752572,
+          "ci95Lower": 0.3415848777395393,
+          "ci95Upper": 0.3983069261405186,
+          "standardError": 0.012538030150525925,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -199,27 +199,27 @@
           "sampleSize": 0
         },
         "participation_rate_error": {
-          "mean": 0.6898686106495927,
-          "stdDev": 0.03484717891413266,
-          "ci95Lower": 0.6649421724381008,
-          "ci95Upper": 0.7147950488610846,
-          "standardError": 0.01101964554000523,
+          "mean": 0.6938200800530651,
+          "stdDev": 0.0325711428510303,
+          "ci95Lower": 0.6705217068402879,
+          "ci95Upper": 0.7171184532658422,
+          "standardError": 0.010299899740396612,
           "sampleSize": 10
         },
         "price_level_error": {
-          "mean": 1.8113029391020419,
-          "stdDev": 0.022432294213524318,
-          "ci95Lower": 1.7952569573876183,
-          "ci95Upper": 1.8273489208164655,
-          "standardError": 0.007093714285775235,
+          "mean": 1.8113065936348618,
+          "stdDev": 0.022429509022013357,
+          "ci95Lower": 1.7952626041879982,
+          "ci95Upper": 1.8273505830817254,
+          "standardError": 0.007092833530885795,
           "sampleSize": 10
         },
         "voter_concentration_error": {
-          "mean": 0.07366237192793416,
-          "stdDev": 0.006354532632023294,
-          "ci95Lower": 0.0691169289408464,
-          "ci95Upper": 0.07820781491502193,
-          "standardError": 0.0020094796583058237,
+          "mean": 0.07339542277896925,
+          "stdDev": 0.006374888993152534,
+          "ci95Lower": 0.06883541874006294,
+          "ci95Upper": 0.07795542681787557,
+          "standardError": 0.0020159169049099547,
           "sampleSize": 10
         },
         "forum_activity_error": {
@@ -234,12 +234,12 @@
     },
     "compound": {
       "daoId": "compound",
-      "score": 0.6487658342809661,
-      "passRate": 0.8924999999999998,
+      "score": 0.514858951529101,
+      "passRate": 1,
       "participation": 0.012736216329966332,
       "proposalFrequency": 10.2,
-      "priceLevelError": 0.02363516533514443,
-      "voterConcentration": 0.8701800384848237,
+      "priceLevelError": 0.023636220717498907,
+      "voterConcentration": 0.8703503992162934,
       "forumActivity": 0.2,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -251,11 +251,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.6487658342809661,
-          "stdDev": 0.08274925925313475,
-          "ci95Lower": 0.5895746927856225,
-          "ci95Upper": 0.7079569757763098,
-          "standardError": 0.026167613393166957,
+          "mean": 0.514858951529101,
+          "stdDev": 0.10553622344112999,
+          "ci95Lower": 0.4393681303305839,
+          "ci95Upper": 0.590349772727618,
+          "standardError": 0.03337348417264238,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -267,11 +267,11 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.15757506910522928,
-          "stdDev": 0.1695638547687451,
-          "ci95Lower": 0.03628482178821202,
-          "ci95Upper": 0.27886531642224655,
-          "standardError": 0.05362079899072381,
+          "mean": 0.8271952743382938,
+          "stdDev": 0.36430434902102604,
+          "ci95Lower": 0.5666057480404407,
+          "ci95Upper": 1.0877848006361468,
+          "standardError": 0.11520315044113748,
           "sampleSize": 10
         },
         "participation_rate_error": {
@@ -283,19 +283,19 @@
           "sampleSize": 10
         },
         "price_level_error": {
-          "mean": 0.02363516533514443,
-          "stdDev": 0.010665248075761283,
-          "ci95Lower": 0.016006236524988185,
-          "ci95Upper": 0.031264094145300673,
-          "standardError": 0.0033726475730133697,
+          "mean": 0.023636220717498907,
+          "stdDev": 0.010664961560908709,
+          "ci95Lower": 0.016007496853481545,
+          "ci95Upper": 0.03126494458151627,
+          "standardError": 0.0033725569690616097,
           "sampleSize": 10
         },
         "voter_concentration_error": {
-          "mean": 0.11549091432727814,
-          "stdDev": 0.00615627611640959,
-          "ci95Lower": 0.11108728565459004,
-          "ci95Upper": 0.11989454299996623,
-          "standardError": 0.0019467854432750195,
+          "mean": 0.11531774830626818,
+          "stdDev": 0.006153943182127723,
+          "ci95Lower": 0.11091578839828473,
+          "ci95Upper": 0.11971970821425162,
+          "standardError": 0.0019460477046788006,
           "sampleSize": 10
         },
         "forum_activity_error": {
@@ -310,11 +310,11 @@
     },
     "curve": {
       "daoId": "curve",
-      "score": 0.5782698862576605,
+      "score": 0.7780296646219618,
       "passRate": null,
       "participation": null,
-      "proposalFrequency": 0.6,
-      "priceLevelError": 0.07243371247446463,
+      "proposalFrequency": 0,
+      "priceLevelError": 0.07323445126012693,
       "voterConcentration": null,
       "forumActivity": 0.1,
       "availableMetrics": [
@@ -324,19 +324,19 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.5782698862576605,
-          "stdDev": 0.25896612920752976,
-          "ci95Lower": 0.39302954773651955,
-          "ci95Upper": 0.7635102247788015,
-          "standardError": 0.08189228051332494,
+          "mean": 0.7780296646219618,
+          "stdDev": 0.00360924887642787,
+          "ci95Lower": 0.7754479428897705,
+          "ci95Upper": 0.7806113863541531,
+          "standardError": 0.0011413447091915678,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
-          "mean": 0.4,
-          "stdDev": 0.5163977794943223,
-          "ci95Lower": 0.03061694678829674,
-          "ci95Upper": 0.7693830532117033,
-          "standardError": 0.16329931618554522,
+          "mean": 0,
+          "stdDev": 0,
+          "ci95Lower": 0,
+          "ci95Upper": 0,
+          "standardError": 0,
           "sampleSize": 10
         },
         "pass_rate_error": {
@@ -356,11 +356,11 @@
           "sampleSize": 0
         },
         "price_level_error": {
-          "mean": 0.07243371247446463,
-          "stdDev": 0.012509965927821554,
-          "ci95Lower": 0.06348524369034603,
-          "ci95Upper": 0.08138218125858324,
-          "standardError": 0.003955998578301769,
+          "mean": 0.07323445126012693,
+          "stdDev": 0.0120308295880928,
+          "ci95Lower": 0.06462871215282258,
+          "ci95Upper": 0.08184019036743127,
+          "standardError": 0.0038044823639718606,
           "sampleSize": 10
         },
         "voter_concentration_error": {
@@ -387,7 +387,7 @@
       "passRate": null,
       "participation": null,
       "proposalFrequency": 1.5,
-      "priceLevelError": 2.1108935912726077,
+      "priceLevelError": 2.110893743131006,
       "voterConcentration": null,
       "forumActivity": 24.3,
       "availableMetrics": [
@@ -429,11 +429,11 @@
           "sampleSize": 0
         },
         "price_level_error": {
-          "mean": 2.1108935912726077,
-          "stdDev": 0.036821540366000764,
-          "ci95Lower": 2.0845548780859047,
-          "ci95Upper": 2.1372323044593107,
-          "standardError": 0.011643993451239242,
+          "mean": 2.110893743131006,
+          "stdDev": 0.03682150576273433,
+          "ci95Lower": 2.084555054696269,
+          "ci95Upper": 2.137232431565743,
+          "standardError": 0.0116439825087256,
           "sampleSize": 10
         },
         "voter_concentration_error": {
@@ -456,12 +456,12 @@
     },
     "ens": {
       "daoId": "ens",
-      "score": 0.4919444839079591,
+      "score": 0.4580967442535197,
       "passRate": 1,
       "participation": 0.11574074074074073,
       "proposalFrequency": 1.9,
-      "priceLevelError": 0.3085346377430081,
-      "voterConcentration": 0.8664006725308374,
+      "priceLevelError": 0.3085346369345401,
+      "voterConcentration": 0.8664024494068862,
       "forumActivity": 0.1,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -473,11 +473,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.4919444839079591,
-          "stdDev": 0.18020927084871405,
-          "ci95Lower": 0.36303949375029965,
-          "ci95Upper": 0.6208494740656185,
-          "standardError": 0.05698717513601211,
+          "mean": 0.4580967442535197,
+          "stdDev": 0.20515463160141953,
+          "ci95Lower": 0.31134815777496816,
+          "ci95Upper": 0.6048453307320713,
+          "standardError": 0.06487559083932427,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -489,11 +489,11 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.323041421483789,
-          "stdDev": 0.356788498283526,
-          "ci95Lower": 0.06782803738317744,
-          "ci95Upper": 0.5782548055844006,
-          "standardError": 0.11282642975270184,
+          "mean": 0.4922810661128419,
+          "stdDev": 0.4369748834442552,
+          "ci95Lower": 0.17970978282512617,
+          "ci95Upper": 0.8048523494005576,
+          "standardError": 0.13818359119704496,
           "sampleSize": 10
         },
         "participation_rate_error": {
@@ -505,19 +505,19 @@
           "sampleSize": 10
         },
         "price_level_error": {
-          "mean": 0.3085346377430081,
-          "stdDev": 0.008362643225300585,
-          "ci95Lower": 0.30255277877663805,
-          "ci95Upper": 0.31451649670937815,
-          "standardError": 0.002644499985132648,
+          "mean": 0.3085346369345401,
+          "stdDev": 0.008362644060179454,
+          "ci95Lower": 0.3025527773709752,
+          "ci95Upper": 0.314516496498105,
+          "standardError": 0.0026445002491445276,
           "sampleSize": 10
         },
         "voter_concentration_error": {
-          "mean": 0.0777084601545269,
-          "stdDev": 0.007205403956895992,
-          "ci95Lower": 0.07255438277675771,
-          "ci95Upper": 0.08286253753229608,
-          "standardError": 0.0022785487965381037,
+          "mean": 0.07770656865351702,
+          "stdDev": 0.0072068098925788604,
+          "ci95Lower": 0.07255148559982168,
+          "ci95Upper": 0.08286165170721237,
+          "standardError": 0.0022789933924382607,
           "sampleSize": 10
         },
         "forum_activity_error": {
@@ -532,12 +532,12 @@
     },
     "gitcoin": {
       "daoId": "gitcoin",
-      "score": 0.3229250049483589,
+      "score": 0.3094351081294926,
       "passRate": 1,
-      "participation": 0.08001157407407408,
+      "participation": 0.07897982804232805,
       "proposalFrequency": 6.9,
-      "priceLevelError": 2.4041803451964374,
-      "voterConcentration": 0.869979411144767,
+      "priceLevelError": 2.404181351612475,
+      "voterConcentration": 0.8700425287019712,
       "forumActivity": 0.2,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -549,11 +549,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.3229250049483589,
-          "stdDev": 0.0647723253783968,
-          "ci95Lower": 0.27659289380852553,
-          "ci95Upper": 0.3692571160881923,
-          "standardError": 0.020482807754126156,
+          "mean": 0.3094351081294926,
+          "stdDev": 0.06526291519417562,
+          "ci95Lower": 0.2627520745588843,
+          "ci95Upper": 0.3561181417001009,
+          "standardError": 0.020637945875600507,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -565,35 +565,35 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.3572204125950055,
-          "stdDev": 5.851389114294502e-17,
-          "ci95Lower": 0.3572204125950054,
-          "ci95Upper": 0.35722041259500553,
-          "standardError": 1.850371707708594e-17,
+          "mean": 0.421498371335505,
+          "stdDev": 0.2032647529663063,
+          "ci95Lower": 0.27610162866449517,
+          "ci95Upper": 0.5668951140065148,
+          "standardError": 0.06427795874049948,
           "sampleSize": 10
         },
         "participation_rate_error": {
-          "mean": 0.7515939954235514,
-          "stdDev": 0.027278091457921694,
-          "ci95Lower": 0.7320817800178576,
-          "ci95Upper": 0.7711062108292452,
-          "standardError": 0.008626089922941567,
+          "mean": 0.7547971808682769,
+          "stdDev": 0.028254961893034482,
+          "ci95Lower": 0.7345862030003053,
+          "ci95Upper": 0.7750081587362484,
+          "standardError": 0.00893500347832518,
           "sampleSize": 10
         },
         "price_level_error": {
-          "mean": 2.4041803451964374,
-          "stdDev": 0.028056811608185506,
-          "ci95Lower": 2.3841111056552338,
-          "ci95Upper": 2.424249584737641,
-          "standardError": 0.008872342856411789,
+          "mean": 2.404181351612475,
+          "stdDev": 0.02805736119896546,
+          "ci95Lower": 2.384111718945026,
+          "ci95Upper": 2.424250984279924,
+          "standardError": 0.008872516652276357,
           "sampleSize": 10
         },
         "voter_concentration_error": {
-          "mean": 0.12722771755139758,
-          "stdDev": 0.005761731891444149,
-          "ci95Lower": 0.12310630920620101,
-          "ci95Upper": 0.13134912589659417,
-          "standardError": 0.0018220196044193534,
+          "mean": 0.12716439736961166,
+          "stdDev": 0.005777223141017887,
+          "ci95Lower": 0.12303190802195374,
+          "ci95Upper": 0.13129688671726958,
+          "standardError": 0.0018269183676648659,
           "sampleSize": 10
         },
         "forum_activity_error": {
@@ -684,11 +684,11 @@
     },
     "maker_sky": {
       "daoId": "maker_sky",
-      "score": 0.5732706148053379,
+      "score": 0.7733513574577137,
       "passRate": null,
       "participation": null,
-      "proposalFrequency": 0.6,
-      "priceLevelError": 0.08909795064887359,
+      "proposalFrequency": 0,
+      "priceLevelError": 0.08882880847428799,
       "voterConcentration": null,
       "forumActivity": 0.3,
       "availableMetrics": [
@@ -698,19 +698,19 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.5732706148053379,
-          "stdDev": 0.25925114568463264,
-          "ci95Lower": 0.3878264019440884,
-          "ci95Upper": 0.7587148276665874,
-          "standardError": 0.08198241063715717,
+          "mean": 0.7733513574577137,
+          "stdDev": 0.0029892538506169045,
+          "ci95Lower": 0.7712131226356217,
+          "ci95Upper": 0.7754895922798056,
+          "standardError": 0.0009452850672378142,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
-          "mean": 0.4,
-          "stdDev": 0.5163977794943223,
-          "ci95Lower": 0.03061694678829674,
-          "ci95Upper": 0.7693830532117033,
-          "standardError": 0.16329931618554522,
+          "mean": 0,
+          "stdDev": 0,
+          "ci95Lower": 0,
+          "ci95Upper": 0,
+          "standardError": 0,
           "sampleSize": 10
         },
         "pass_rate_error": {
@@ -730,11 +730,11 @@
           "sampleSize": 0
         },
         "price_level_error": {
-          "mean": 0.08909795064887359,
-          "stdDev": 0.00992333287787684,
-          "ci95Lower": 0.08199971912654666,
-          "ci95Upper": 0.09619618217120052,
-          "standardError": 0.0031380333874124326,
+          "mean": 0.08882880847428799,
+          "stdDev": 0.009964179502056327,
+          "ci95Lower": 0.08170135906731489,
+          "ci95Upper": 0.0959562578812611,
+          "standardError": 0.0031509502241260407,
           "sampleSize": 10
         },
         "voter_concentration_error": {
@@ -757,12 +757,12 @@
     },
     "nouns": {
       "daoId": "nouns",
-      "score": 0.6229070234327769,
-      "passRate": 0.5421590788812152,
-      "participation": 0.028863063828395354,
+      "score": 0.5911160225887764,
+      "passRate": 0.5894300144300144,
+      "participation": 0.02882651412079302,
       "proposalFrequency": 19.7,
       "priceLevelError": null,
-      "voterConcentration": 0.7758464933296471,
+      "voterConcentration": 0.777634860152396,
       "forumActivity": null,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -772,11 +772,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.6229070234327769,
-          "stdDev": 0.15402405612537645,
-          "ci95Lower": 0.5127325060764957,
-          "ci95Upper": 0.7330815407890582,
-          "standardError": 0.048706683181379856,
+          "mean": 0.5911160225887764,
+          "stdDev": 0.17219425067343938,
+          "ci95Lower": 0.467944234124578,
+          "ci95Upper": 0.7142878110529748,
+          "standardError": 0.054452603211405125,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -788,19 +788,19 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.3841079204839352,
-          "stdDev": 0.30931051856677555,
-          "ci95Lower": 0.16285587743570015,
-          "ci95Upper": 0.6053599635321703,
-          "standardError": 0.0978125742918811,
+          "mean": 0.560846732238944,
+          "stdDev": 0.4828173737087636,
+          "ci95Lower": 0.21548398529057156,
+          "ci95Upper": 0.9062094791873164,
+          "standardError": 0.1526802594820391,
           "sampleSize": 10
         },
         "participation_rate_error": {
-          "mean": 0.6587967717468595,
-          "stdDev": 0.28502510249832647,
-          "ci95Lower": 0.45491626183082473,
-          "ci95Upper": 0.8626772816628943,
-          "standardError": 0.09013285142176602,
+          "mean": 0.656696213838679,
+          "stdDev": 0.28681169302262366,
+          "ci95Lower": 0.4515377428451388,
+          "ci95Upper": 0.8618546848322193,
+          "standardError": 0.09069782095205138,
           "sampleSize": 10
         },
         "price_level_error": {
@@ -812,11 +812,11 @@
           "sampleSize": 0
         },
         "voter_concentration_error": {
-          "mean": 0.2153656014061014,
-          "stdDev": 0.005672507599892131,
-          "ci95Lower": 0.21130801583966735,
-          "ci95Upper": 0.21942318697253543,
-          "standardError": 0.0017938044060274237,
+          "mean": 0.21355697800121773,
+          "stdDev": 0.005673470085910924,
+          "ci95Lower": 0.2094987039615981,
+          "ci95Upper": 0.21761525204083737,
+          "standardError": 0.001794108770830969,
           "sampleSize": 10
         },
         "forum_activity_error": {
@@ -982,12 +982,12 @@
     },
     "uniswap": {
       "daoId": "uniswap",
-      "score": 0.6755899880259545,
-      "passRate": 0.9383333333333335,
-      "participation": 0.04774167768959435,
+      "score": 0.6036280846559627,
+      "passRate": 1,
+      "participation": 0.04751019620811288,
       "proposalFrequency": 6.5,
-      "priceLevelError": 0.19171532687997928,
-      "voterConcentration": 0.8699589352618187,
+      "priceLevelError": 0.19171489067755892,
+      "voterConcentration": 0.8700669369627716,
       "forumActivity": 1,
       "availableMetrics": [
         "proposal_frequency_error",
@@ -999,11 +999,11 @@
       ],
       "ci95": {
         "overall_score": {
-          "mean": 0.6755899880259545,
-          "stdDev": 0.11671295965093806,
-          "ci95Lower": 0.5921043668688406,
-          "ci95Upper": 0.7590756091830684,
-          "standardError": 0.03690787849562949,
+          "mean": 0.6036280846559627,
+          "stdDev": 0.10382656558927078,
+          "ci95Lower": 0.5293601940399233,
+          "ci95Upper": 0.6778959752720022,
+          "standardError": 0.0328328428894958,
           "sampleSize": 10
         },
         "proposal_frequency_error": {
@@ -1015,35 +1015,35 @@
           "sampleSize": 10
         },
         "pass_rate_error": {
-          "mean": 0.12319431852523419,
-          "stdDev": 0.027666675907901984,
-          "ci95Lower": 0.10340414586204622,
-          "ci95Upper": 0.14298449118842216,
-          "standardError": 0.008748971115467715,
+          "mean": 0.4799637352674525,
+          "stdDev": 0.44757595394068184,
+          "ci95Lower": 0.15980942985458912,
+          "ci95Upper": 0.8001180406803159,
+          "standardError": 0.14153594403751696,
           "sampleSize": 10
         },
         "participation_rate_error": {
-          "mean": 0.3617422768770808,
-          "stdDev": 0.10970804546645647,
-          "ci95Lower": 0.2832673213186524,
-          "ci95Upper": 0.44021723243550925,
-          "standardError": 0.034692730131931214,
+          "mean": 0.36483694908940006,
+          "stdDev": 0.10732956201072275,
+          "ci95Lower": 0.2880633398879463,
+          "ci95Upper": 0.4416105582908538,
+          "standardError": 0.03394058762221653,
           "sampleSize": 10
         },
         "price_level_error": {
-          "mean": 0.19171532687997928,
-          "stdDev": 0.008209025775929288,
-          "ci95Lower": 0.185843351582224,
-          "ci95Upper": 0.19758730217773454,
-          "standardError": 0.002595921882296758,
+          "mean": 0.19171489067755892,
+          "stdDev": 0.008208986958907157,
+          "ci95Lower": 0.18584294314589933,
+          "ci95Upper": 0.19758683820921852,
+          "standardError": 0.0025959096072765662,
           "sampleSize": 10
         },
         "voter_concentration_error": {
-          "mean": 0.12610855322770612,
-          "stdDev": 0.005866885192440054,
-          "ci95Lower": 0.1219119279684957,
-          "ci95Upper": 0.13030517848691653,
-          "standardError": 0.0018552719978825844,
+          "mean": 0.1260000633221782,
+          "stdDev": 0.005870915614355892,
+          "ci95Lower": 0.12180055507312523,
+          "ci95Upper": 0.13019957157123116,
+          "standardError": 0.001856546529201135,
           "sampleSize": 10
         },
         "forum_activity_error": {
