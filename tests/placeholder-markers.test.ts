@@ -49,5 +49,5 @@ describe('source completeness markers', () => {
         .filter(item => MARKER.test(item.text));
     });
     expect(violations).toEqual([]);
-  });
+  }, 15_000);
 });

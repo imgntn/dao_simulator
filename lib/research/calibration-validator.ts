@@ -25,11 +25,12 @@ import type {
 import { CalibrationLoader } from '../digital-twins/calibration-loader';
 import { logger } from '../utils/logger';
 import { sha256 } from './campaign-manifest';
+import { EXPERIMENT_DIRECTION_THRESHOLD } from './experiment-baseline-identity';
 import {
   BASELINE_DAO_IDS,
   DAO_SUITE_CONFIG,
   BASELINE_CALIBRATION_CONFIG,
-  EXPERIMENT_BASELINE_FINDINGS,
+  EXPERIMENT_REPLAY_CONTRACTS,
   computeBaselineConfigHash,
 } from './baseline-config';
 import {
@@ -235,17 +236,17 @@ export class CalibrationValidator {
     const out: Record<string, ExperimentValidationResult> = {};
     const includesLlm = this.options.suite === 'llm';
 
-    for (const [expId, finding] of Object.entries(EXPERIMENT_BASELINE_FINDINGS)) {
+    for (const [expId, contract] of Object.entries(EXPERIMENT_REPLAY_CONTRACTS)) {
       if (expId === 'exp-17-gemma4-e4b' && !includesLlm) continue;
 
       const magnitude = expId === 'exp-10-calibration-validation'
         ? mean(Object.values(perDao).map(result => result.score))
-        : await this.measureExperimentMagnitude(expId, finding.metric);
+        : await this.measureExperimentMagnitude(expId, contract.metric);
       out[expId] = {
         experimentId: expId,
         observedMagnitude: magnitude,
         observedDirection: this.classifyDirection(magnitude),
-        metric: finding.metric,
+        metric: contract.metric,
       };
     }
 
@@ -253,7 +254,7 @@ export class CalibrationValidator {
   }
 
   private preflightExperimentReplays(includesLlm: boolean): void {
-    for (const experimentId of Object.keys(EXPERIMENT_BASELINE_FINDINGS)) {
+    for (const experimentId of Object.keys(EXPERIMENT_REPLAY_CONTRACTS)) {
       if (experimentId === 'exp-10-calibration-validation') continue;
       if (experimentId === 'exp-17-gemma4-e4b' && !includesLlm) continue;
       const file = REPLAY_CONFIG_FILES[experimentId];
@@ -362,8 +363,8 @@ export class CalibrationValidator {
   }
 
   private classifyDirection(magnitude: number): 'positive' | 'negative' | 'neutral' {
-    if (magnitude > 0.02) return 'positive';
-    if (magnitude < -0.02) return 'negative';
+    if (magnitude > EXPERIMENT_DIRECTION_THRESHOLD) return 'positive';
+    if (magnitude < -EXPERIMENT_DIRECTION_THRESHOLD) return 'negative';
     return 'neutral';
   }
 

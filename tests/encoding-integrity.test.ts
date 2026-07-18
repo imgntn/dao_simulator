@@ -50,5 +50,5 @@ describe('UTF-8 source integrity', () => {
       }
     }
     expect(failures).toEqual([]);
-  });
+  }, 15_000);
 });

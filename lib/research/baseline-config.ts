@@ -125,61 +125,44 @@ export function computeCalibrationProfileBundleHash(
 export const METRIC_THRESHOLD_MULTIPLIER: number = 1.5;
 
 /**
- * Headline experiment findings to verify on each full-suite run.
- * Each entry maps experiment ID → expected qualitative finding.
- *
- * `magnitudeRange` is the acceptable [min, max] for the headline number
- * (units depend on the experiment — usually a delta vs. baseline in
- * calibration-score points or pass-rate percentage points).
+ * Executable headline-measurement contracts for each full-suite replay.
+ * Expected directions and ranges live only in a measured experiment-baseline
+ * artifact; scientific hypotheses live in the preregistered research metadata.
  */
-export interface ExperimentFinding {
+export interface ExperimentReplayContract {
   description: string;
-  direction: 'positive' | 'negative' | 'neutral';
-  magnitudeRange: [number, number];
   metric: string;
 }
 
-export const EXPERIMENT_BASELINE_FINDINGS: Readonly<Record<string, ExperimentFinding>> = Object.freeze({
+export const EXPERIMENT_REPLAY_CONTRACTS: Readonly<
+  Record<string, ExperimentReplayContract>
+> = Object.freeze({
   'exp-10-calibration-validation': {
     description: '14-DAO calibration validation average score',
-    direction: 'positive',
-    magnitudeRange: [0.82, 0.90],
     metric: 'avg_calibration_score',
   },
   'exp-11-advanced-mechanisms': {
     description: 'Advanced mechanisms (IRV, futarchy, liquid+decay) vs majority: null result',
-    direction: 'neutral',
-    magnitudeRange: [-0.05, 0.05],
     metric: 'mechanism_score_delta',
   },
   'exp-13-cross-dao-governance': {
     description: 'Range of governance activity across calibrated DAO-rule conditions',
-    direction: 'positive',
-    magnitudeRange: [0.10, 0.40],
     metric: 'governance_activity_range',
   },
   'exp-14-black-swan-resilience': {
-    description: 'Black swan reduces participation and approval rate',
-    direction: 'negative',
-    magnitudeRange: [-0.30, -0.05],
+    description: 'Black-swan participation contrast against the no-shock condition',
     metric: 'black_swan_participation_delta',
   },
   'exp-15-counterfactual-expansion': {
-    description: 'Counterfactual governance: most rules within ±0.05 of historical',
-    direction: 'neutral',
-    magnitudeRange: [-0.05, 0.05],
+    description: 'Counterfactual governance pass-rate contrast across rules',
     metric: 'counterfactual_pass_rate_delta',
   },
   'exp-16-rl-activation': {
     description: 'Full RL stack changes governance activity relative to disabled learning',
-    direction: 'positive',
-    magnitudeRange: [0.02, 0.20],
     metric: 'full_rl_governance_activity_delta',
   },
   'exp-17-gemma4-e4b': {
-    description: 'Gemma 4 E4B thinking conditions improve governance activity over non-thinking LLM conditions',
-    direction: 'positive',
-    magnitudeRange: [0.04, 0.10],
+    description: 'Gemma 4 E4B thinking-mode governance-activity contrast',
     metric: 'llm_thinking_governance_activity_delta',
   },
 });
@@ -198,7 +181,7 @@ export function computeBaselineConfigHash(): string {
     fastSeeds: CALIBRATION_FAST_SEEDS,
     fullSeeds: CALIBRATION_FULL_SEEDS,
     smokeSeeds: CALIBRATION_SMOKE_SEEDS,
-    findings: EXPERIMENT_BASELINE_FINDINGS,
+    replayContracts: EXPERIMENT_REPLAY_CONTRACTS,
     metricThresholdMultiplier: METRIC_THRESHOLD_MULTIPLIER,
     calibrationProfileBundleHash: computeCalibrationProfileBundleHash(),
   };

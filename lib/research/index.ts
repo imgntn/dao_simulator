@@ -211,7 +211,7 @@ export {
   BASELINE_DAO_IDS,
   DAO_SUITE_CONFIG,
   BASELINE_CALIBRATION_CONFIG,
-  EXPERIMENT_BASELINE_FINDINGS,
+  EXPERIMENT_REPLAY_CONTRACTS,
   METRIC_THRESHOLD_MULTIPLIER,
   computeBaselineConfigHash,
   EXIT_OK,
@@ -219,7 +219,7 @@ export {
   EXIT_CONFIG_DRIFT,
   EXIT_INFRA_FAILURE,
   type DaoSuiteConfig,
-  type ExperimentFinding,
+  type ExperimentReplayContract,
 } from './baseline-config';
 export {
   CalibrationBaselineSchema,

@@ -50,6 +50,7 @@
     "calibration-loop:smoke": "tsx scripts/run-calibration-loop.ts --smoke",
     "calibration-loop:trend": "tsx scripts/plot-calibration-trends.ts",
     "calibration-loop:generate-baseline": "tsx scripts/generate-calibration-baseline.ts",
+    "calibration-loop:generate-experiment-baseline": "tsx scripts/generate-experiment-baseline.ts",
     "calibration-loop:accept-baseline": "tsx scripts/accept-calibration-baseline.ts",
     "campaign:verify": "tsx scripts/verify-campaign.ts",
     "campaign:run": "tsx scripts/run-research-campaign.ts",

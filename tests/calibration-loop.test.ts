@@ -44,6 +44,10 @@ import type {
 import {
   adaptiveEpisodeCount,
 } from '../lib/research/validation-cost-control';
+import {
+  computeExperimentBaselineConfigHash,
+  EXPERIMENT_REPLAY_CONFIG_FILES,
+} from '../lib/research/experiment-baseline-identity';
 
 const AVAILABLE_ACCURACY_METRICS = [
   'proposal_frequency_error',
@@ -132,6 +136,25 @@ function makeStubRunner(
 }
 
 describe('calibration validation loop — self-test', () => {
+  it('binds experiment baseline identity to replay config bytes and suite', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'dao-replay-configs-'));
+    const directory = path.join(root, 'experiments', 'paper');
+    mkdirSync(directory, { recursive: true });
+    for (const file of Object.values(EXPERIMENT_REPLAY_CONFIG_FILES)) {
+      writeFileSync(path.join(directory, file), `name: ${file}\n`, 'utf8');
+    }
+
+    const fullBefore = computeExperimentBaselineConfigHash('full', root);
+    const llmBefore = computeExperimentBaselineConfigHash('llm', root);
+    expect(llmBefore).not.toBe(fullBefore);
+    writeFileSync(
+      path.join(directory, EXPERIMENT_REPLAY_CONFIG_FILES['exp-14-black-swan-resilience']),
+      'name: changed\n',
+      'utf8'
+    );
+    expect(computeExperimentBaselineConfigHash('full', root)).not.toBe(fullBefore);
+  });
+
   it('binds the regression identity to every train and holdout profile byte', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'dao-calibration-profiles-'));
     for (const partitionDir of [

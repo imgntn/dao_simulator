@@ -86,6 +86,9 @@ export const ExperimentBaselineSchema = z.object({
   generatedAt: z.string(),
   gitSha: z.string(),
   configHash: z.string(),
+  suite: z.enum(['full', 'llm']).optional(),
+  sourceRunId: z.string().optional(),
+  description: z.string().optional(),
   findings: z.record(z.string(), ExperimentFindingSchema),
 });
 export type ExperimentBaseline = z.infer<typeof ExperimentBaselineSchema>;
