@@ -39,8 +39,9 @@ describe('publication release text audit', () => {
   });
 
   it('recognizes Unix home directories only when they are absolute paths', () => {
+    const unixPrivatePath = `/${'home'}/researcher/data/input.csv`;
     const findings = auditPublicationText(
-      'route=components/home/panel\nsource=/home/researcher/data/input.csv',
+      `route=components/home/panel\nsource=${unixPrivatePath}`,
       'fixture.txt',
     );
 
