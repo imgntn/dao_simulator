@@ -37,18 +37,31 @@ afterEach(() => {
 });
 
 function createVerifiedFixture(
-  publicationRole: 'core-confirmatory' | 'validation' = 'core-confirmatory',
+  publicationRole:
+    | 'core-confirmatory'
+    | 'supporting-exploratory'
+    | 'validation' = 'core-confirmatory',
 ): { campaignDir: string; outputDir: string } {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'publication-bundle-'));
   temporaryDirectories.push(temporary);
   const experimentId = publicationRole === 'core-confirmatory'
     ? 'core-fixture'
-    : 'validation-fixture';
+    : publicationRole === 'supporting-exploratory'
+      ? 'supporting-fixture'
+      : 'validation-fixture';
   const config: ExperimentConfig = {
     id: experimentId,
-    name: publicationRole === 'core-confirmatory' ? 'Core fixture' : 'Validation fixture',
+    name: publicationRole === 'core-confirmatory'
+      ? 'Core fixture'
+      : publicationRole === 'supporting-exploratory'
+        ? 'Supporting fixture'
+        : 'Validation fixture',
     research: {
-      classification: publicationRole === 'core-confirmatory' ? 'confirmatory' : 'validation',
+      classification: publicationRole === 'core-confirmatory'
+        ? 'confirmatory'
+        : publicationRole === 'supporting-exploratory'
+          ? 'exploratory'
+          : 'validation',
       publicationRole,
       researchQuestionIds: ['RQ-FIXTURE'],
       hypothesis: 'The policy changes proposal completion.',
@@ -275,6 +288,24 @@ describe('verified publication artifact generation', () => {
       .toContain('not confirmatory findings');
     expect(fs.readFileSync(path.join(outputDir, 'RESULTS.md'), 'utf8'))
       .toContain('NOT SCIENTIFIC EVIDENCE');
+  });
+
+  it('generates a clearly scoped supporting-exploratory robustness bundle', () => {
+    const { campaignDir, outputDir } = createVerifiedFixture('supporting-exploratory');
+    expect(() => generatePublicationArtifacts(campaignDir, outputDir))
+      .toThrow('Verified campaign contains no core-confirmatory experiments');
+
+    const bundle = generatePublicationArtifacts(campaignDir, outputDir, { mode: 'supporting' });
+    expect(bundle.scope).toMatchObject({
+      mode: 'supporting',
+      publicationRole: 'supporting-exploratory',
+      experimentIds: ['supporting-fixture'],
+    });
+    expect(verifyPublicationBundle(outputDir)).toEqual([]);
+    expect(fs.readFileSync(path.join(outputDir, 'RESULTS.md'), 'utf8'))
+      .toContain('Supporting-exploratory robustness experiments');
+    expect(fs.readFileSync(path.join(outputDir, 'fragments', 'methods.tex'), 'utf8'))
+      .toContain('supporting-exploratory experiment identifiers');
   });
 
   it('records campaign source provenance in an artifact reproduction report', () => {

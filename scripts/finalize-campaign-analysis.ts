@@ -84,7 +84,10 @@ function main(): void {
   });
   console.log(
     `Analysis finalization passed for ${report.campaignId}: `
-    + `sha256:${report.sourceAnalysisIdentitySha256}`,
+    + `sha256:${report.sourceAnalysisIdentitySha256}`
+    + (report.supportingBundle
+      ? `, supporting bundle sha256:${report.supportingBundle.sourceIdentitySha256}`
+      : ''),
   );
 }
 

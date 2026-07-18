@@ -25,10 +25,14 @@ function main(): void {
     argument('--output') ?? path.join('publication', 'campaigns', campaignId)
   );
   const pipelineSmoke = process.argv.includes('--pipeline-smoke');
+  const supporting = process.argv.includes('--supporting');
+  if (pipelineSmoke && supporting) {
+    throw new Error('--pipeline-smoke and --supporting are mutually exclusive');
+  }
   const manifest = generatePublicationArtifacts(
     campaignDir,
     outputDir,
-    { mode: pipelineSmoke ? 'pipeline-smoke' : 'publication' },
+    { mode: pipelineSmoke ? 'pipeline-smoke' : supporting ? 'supporting' : 'publication' },
   );
   const errors = verifyPublicationBundle(outputDir);
   if (errors.length > 0) throw new Error(`Publication verification failed: ${errors.join('; ')}`);

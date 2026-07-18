@@ -24,7 +24,7 @@ import {
 export const PUBLICATION_BUNDLE_SCHEMA_VERSION = '1.2.0';
 
 type JsonRecord = Record<string, unknown>;
-export type PublicationBundleMode = 'publication' | 'pipeline-smoke';
+export type PublicationBundleMode = 'publication' | 'supporting' | 'pipeline-smoke';
 
 export interface PublicationFile {
   path: string;
@@ -49,7 +49,7 @@ export interface PublicationBundleManifest {
   };
   scope: {
     mode: PublicationBundleMode;
-    publicationRole: 'core-confirmatory' | 'validation';
+    publicationRole: 'core-confirmatory' | 'supporting-exploratory' | 'validation';
     experimentIds: string[];
     claimIds: string[];
   };
@@ -64,7 +64,9 @@ export function generatePublicationArtifacts(
   const mode = options.mode ?? 'publication';
   const selectedPublicationRole = mode === 'publication'
     ? 'core-confirmatory'
-    : 'validation';
+    : mode === 'supporting'
+      ? 'supporting-exploratory'
+      : 'validation';
   const absoluteCampaignDir = path.resolve(campaignDir);
   const absoluteOutputDir = path.resolve(outputDir);
   if (absoluteOutputDir === absoluteCampaignDir
@@ -108,7 +110,9 @@ export function generatePublicationArtifacts(
     throw new Error(
       mode === 'publication'
         ? 'Verified campaign contains no core-confirmatory experiments'
-        : 'Verified campaign contains no validation experiments for pipeline smoke generation'
+        : mode === 'supporting'
+          ? 'Verified campaign contains no supporting-exploratory experiments'
+          : 'Verified campaign contains no validation experiments for pipeline smoke generation'
     );
   }
   const experimentIds = new Set(experiments.map(experiment => String(experiment.experimentId)));
@@ -119,7 +123,9 @@ export function generatePublicationArtifacts(
     throw new Error(
       mode === 'publication'
         ? 'Core-confirmatory experiments produced no auditable claims'
-        : 'Validation experiments produced no auditable pipeline-smoke claims'
+        : mode === 'supporting'
+          ? 'Supporting-exploratory experiments produced no auditable claims'
+          : 'Validation experiments produced no auditable pipeline-smoke claims'
     );
   }
   const pairedEffects = records(analysis.pairedEffects)
@@ -239,7 +245,7 @@ export function generatePublicationArtifacts(
     });
   }
   outputs.set('figures/paired-effects.svg', {
-    contents: pairedEffectsSvg(selectedClaims),
+    contents: pairedEffectsSvg(selectedClaims, mode),
     mediaType: 'image/svg+xml',
   });
   outputs.set('fragments/methods.tex', {
@@ -259,7 +265,7 @@ export function generatePublicationArtifacts(
     mediaType: 'application/x-tex',
   });
   outputs.set('RESULTS.md', {
-    contents: smokeMarkdown + resultsMarkdown(campaign, experiments, selectedClaims),
+    contents: smokeMarkdown + resultsMarkdown(campaign, experiments, selectedClaims, mode),
     mediaType: 'text/markdown',
   });
   outputs.set('provenance.json', {
@@ -335,8 +341,18 @@ export function verifyPublicationBundle(outputDir: string): string[] {
   if (manifest.schemaVersion !== PUBLICATION_BUNDLE_SCHEMA_VERSION) {
     errors.push(`Unsupported publication bundle schema: ${manifest.schemaVersion}`);
   }
-  if (manifest.scope?.mode !== 'publication' && manifest.scope?.mode !== 'pipeline-smoke') {
+  if (
+    manifest.scope?.mode !== 'publication'
+    && manifest.scope?.mode !== 'supporting'
+    && manifest.scope?.mode !== 'pipeline-smoke'
+  ) {
     errors.push(`Unsupported publication bundle mode: ${String(manifest.scope?.mode)}`);
+  }
+  if (
+    manifest.scope?.mode === 'supporting'
+    && manifest.scope.publicationRole !== 'supporting-exploratory'
+  ) {
+    errors.push('Supporting bundle does not have supporting-exploratory scope');
   }
   if (
     manifest.scope?.mode === 'publication'
@@ -511,7 +527,9 @@ function methodsTex(
     .join(', ');
   const experimentScope = mode === 'publication'
     ? 'The core-confirmatory experiment identifiers were'
-    : 'The validation-only pipeline-smoke experiment identifiers were';
+    : mode === 'supporting'
+      ? 'The supporting-exploratory experiment identifiers were'
+      : 'The validation-only pipeline-smoke experiment identifiers were';
   return [
     '% Generated from a verified immutable campaign. Do not edit by hand.',
     '\\noindent\\textbf{Computational provenance.}\\par',
@@ -671,7 +689,13 @@ function resultsMarkdown(
   campaign: CampaignManifest,
   experiments: JsonRecord[],
   claims: QuantitativeClaim[],
+  mode: PublicationBundleMode,
 ): string {
+  const heading = mode === 'publication'
+    ? 'Core-confirmatory experiments'
+    : mode === 'supporting'
+      ? 'Supporting-exploratory robustness experiments'
+      : 'Validation experiments';
   return [
     '# Verified Campaign Results',
     '',
@@ -681,7 +705,7 @@ function resultsMarkdown(
     '',
     `Runs: ${campaign.accounting.completed}/${campaign.accounting.expected}; failures: ${campaign.accounting.failed}.`,
     '',
-    '## Core-confirmatory experiments',
+    `## ${heading}`,
     '',
     ...experiments.map(experiment =>
       `- \`${String(experiment.experimentId)}\`: ${String(experiment.hypothesis)}`
@@ -698,7 +722,10 @@ function resultsMarkdown(
   ].join('\n');
 }
 
-function pairedEffectsSvg(claims: QuantitativeClaim[]): string {
+function pairedEffectsSvg(
+  claims: QuantitativeClaim[],
+  mode: PublicationBundleMode,
+): string {
   const width = 960;
   const rowHeight = 34;
   const height = Math.max(160, 90 + claims.length * rowHeight);
@@ -727,8 +754,8 @@ function pairedEffectsSvg(claims: QuantitativeClaim[]): string {
   }).join('');
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">`,
-    '<title id="title">Core-confirmatory paired effects</title>',
-    '<desc id="desc">Point estimates and 95 percent confidence intervals from the verified campaign claim registry.</desc>',
+    `<title id="title">${mode === 'publication' ? 'Core-confirmatory' : mode === 'supporting' ? 'Supporting-exploratory' : 'Validation'} paired effects</title>`,
+    '<desc id="desc">Point estimates and 95 percent confidence intervals from the verified campaign claim registry. Supporting-exploratory effects are robustness evidence, not confirmatory tests.</desc>',
     '<rect width="100%" height="100%" fill="white"/>',
     `<line x1="${x(0)}" x2="${x(0)}" y1="30" y2="${height - 45}" stroke="#111827" stroke-dasharray="4 3" opacity="0.5"/>`,
     rows,

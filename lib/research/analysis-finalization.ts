@@ -12,6 +12,10 @@ import {
   scientificAnalysisIdentity,
 } from './publication-finalization';
 import { portableArtifactPath } from './portable-path';
+import {
+  publicationBundleIdentity,
+  type PublicationBundleManifest,
+} from './publication-artifacts';
 
 export interface AnalysisFinalizationOptions {
   rootDir: string;
@@ -23,7 +27,7 @@ export interface AnalysisFinalizationOptions {
 }
 
 export interface AnalysisFinalizationReport {
-  schemaVersion: '1.0.0';
+  schemaVersion: '1.1.0';
   campaignId: string;
   campaignIdentitySha256: string;
   campaignDir: string;
@@ -33,6 +37,10 @@ export interface AnalysisFinalizationReport {
   archivedAnalysisIdentitySha256: string;
   sourceAnalysisIdentitySha256: string;
   copiedAnalysisIdentitySha256: string;
+  supportingBundle?: {
+    sourceIdentitySha256: string;
+    copiedIdentitySha256: string;
+  };
   passed: true;
 }
 
@@ -65,7 +73,10 @@ export function finalizeCampaignAnalysis(
   if (campaign.state !== 'verified') {
     throw new Error(`Campaign must be verified before finalization (state: ${campaign.state})`);
   }
-  assertExactCampaignSelection(campaignDir, experimentIds);
+  const resolvedExperiments = assertExactCampaignSelection(campaignDir, experimentIds);
+  const supportingOnly = resolvedExperiments.length > 0 && resolvedExperiments.every(
+    experiment => experiment.config?.research?.publicationRole === 'supporting-exploratory',
+  );
   if (fs.existsSync(outputDir)) {
     throw new Error(`Finalization output already exists: ${outputDir}`);
   }
@@ -98,6 +109,14 @@ export function finalizeCampaignAnalysis(
   if (sourceAnalysisIdentity !== archivedAnalysisIdentity) {
     throw new Error('Fresh-process scientific analysis differs from the archived campaign analysis');
   }
+  let sourceSupportingIdentity: string | undefined;
+  if (supportingOnly) {
+    const sourceSupportingDir = path.join(outputDir, 'supporting-source');
+    runSupportingBundle(runCommand, rootDir, tsxCli, campaignDir, sourceSupportingDir);
+    sourceSupportingIdentity = publicationIdentityFromManifest(
+      path.join(sourceSupportingDir, 'publication-manifest.json'),
+    );
+  }
 
   const copyReceipt = copyVerifiedCampaign({
     sourceDir: campaignDir,
@@ -113,9 +132,20 @@ export function finalizeCampaignAnalysis(
   if (sourceAnalysisIdentity !== copiedAnalysisIdentity) {
     throw new Error('Fresh-process scientific analysis identities differ');
   }
+  let copiedSupportingIdentity: string | undefined;
+  if (supportingOnly) {
+    const copiedSupportingDir = path.join(outputDir, 'supporting-copy');
+    runSupportingBundle(runCommand, rootDir, tsxCli, copyDir, copiedSupportingDir);
+    copiedSupportingIdentity = publicationIdentityFromManifest(
+      path.join(copiedSupportingDir, 'publication-manifest.json'),
+    );
+    if (sourceSupportingIdentity !== copiedSupportingIdentity) {
+      throw new Error('Fresh-process supporting bundle identities differ');
+    }
+  }
 
   const report: AnalysisFinalizationReport = {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.1.0',
     campaignId: campaign.campaignId,
     campaignIdentitySha256: campaign.identitySha256,
     campaignDir: portableArtifactPath(rootDir, campaignDir),
@@ -125,10 +155,35 @@ export function finalizeCampaignAnalysis(
     archivedAnalysisIdentitySha256: archivedAnalysisIdentity,
     sourceAnalysisIdentitySha256: sourceAnalysisIdentity,
     copiedAnalysisIdentitySha256: copiedAnalysisIdentity,
+    ...(supportingOnly ? {
+      supportingBundle: {
+        sourceIdentitySha256: sourceSupportingIdentity!,
+        copiedIdentitySha256: copiedSupportingIdentity!,
+      },
+    } : {}),
     passed: true,
   };
   writeJsonAtomic(reportPath, report);
   return report;
+}
+
+function runSupportingBundle(
+  runCommand: NonNullable<FinalizationHooks['runCommand']>,
+  rootDir: string,
+  tsxCli: string,
+  campaignDir: string,
+  outputDir: string,
+): void {
+  const result = runCommand(process.execPath, [
+    tsxCli,
+    'scripts/generate-publication-artifacts.ts',
+    '--campaign', campaignDir,
+    '--output', outputDir,
+    '--supporting',
+  ], rootDir);
+  if (result.error || result.status !== 0) {
+    throw new Error('Supporting artifact generation failed in an isolated process');
+  }
 }
 
 function runReanalysis(
@@ -155,4 +210,11 @@ function runReanalysis(
 
 function analysisIdentityFromFile(filePath: string): string {
   return scientificAnalysisIdentity(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+}
+
+function publicationIdentityFromManifest(filePath: string): string {
+  const manifest = JSON.parse(
+    fs.readFileSync(filePath, 'utf8'),
+  ) as PublicationBundleManifest;
+  return publicationBundleIdentity(manifest);
 }
