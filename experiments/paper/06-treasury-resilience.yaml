@@ -65,6 +65,7 @@ baseConfig:
     black_swan_enabled: true
     black_swan_frequency: 0
     black_swan_categories: [market_contagion]
+    simulationStepsPerYear: 8760
     black_swan_scheduled_events:
       - step: 720
         category: market_contagion

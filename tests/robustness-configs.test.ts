@@ -29,6 +29,7 @@ describe('publication robustness configurations', () => {
       expect(config.execution.fixedSeeds).toEqual(expectedSeeds);
       expect(config.research?.classification).toBe('exploratory');
       expect(config.research?.publicationRole).toBe('supporting-exploratory');
+      expect(config.baseConfig.overrides?.simulationStepsPerYear).toBe(8760);
     }
   });
 

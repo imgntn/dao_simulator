@@ -5,6 +5,7 @@ import {
   DEFAULT_PRICE_VOLATILITY,
   DEFAULT_TOKEN_EMISSION_RATE,
   DEFAULT_TOKEN_BURN_RATE,
+  STEPS_PER_YEAR,
 } from './constants';
 
 export interface SimulationSettings {
@@ -319,7 +320,7 @@ export const defaultSettings: SimulationSettings = {
   treasuryMemberFee: 0.05,
   treasuryTransactionFee: 0.02,
   treasuryProtocolAnnualYield: 0,
-  simulationStepsPerYear: 360,
+  simulationStepsPerYear: STEPS_PER_YEAR,
 
   treasuryEmergencyTopupEnabled: true,
 

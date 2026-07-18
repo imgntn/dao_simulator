@@ -72,6 +72,7 @@ baseConfig:
     oracle_type: fixed
     learning_enabled: false
     treasuryProtocolAnnualYield: 0
+    simulationStepsPerYear: 8760
 sweep:
   parameter: delegation_max_depth
   values:

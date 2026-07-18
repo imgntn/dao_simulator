@@ -2384,7 +2384,8 @@ export class DAOSimulation extends Model {
 
     // 5. Protocol yield on treasury (TVL-proportional): Real DeFi protocols earn
     // yield on their treasury assets (lending, LP positions, etc.)
-    // ~0.05% per step ≈ ~18% annualized at 360 steps/year, realistic for DeFi
+    // Convert the declared annual rate using the configured simulation time
+    // basis. The default is one-hour steps and 8,760 steps per 365-day year.
     const treasuryFunds = this.dao.treasury.funds;
     const protocolYieldPerStep = annualRateToStepRate(
       this.treasuryProtocolAnnualYield,

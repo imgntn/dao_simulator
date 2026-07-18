@@ -34,6 +34,10 @@ pilot-based requirement for the horizon contrast. It also provides useful
 precision for the noisier learning ablation without selecting a result after
 the final runs.
 
+One simulation step is one hour. Annual treasury yields are converted with
+8,760 steps per 365-day year; the value is explicit in the frozen treasury and
+robustness configurations rather than inherited from an implicit default.
+
 ## Frozen design
 
 The schedule contains 100 unique seeds:

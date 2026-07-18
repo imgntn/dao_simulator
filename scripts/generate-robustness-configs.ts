@@ -86,6 +86,7 @@ function baseConfig(): ExperimentConfig['baseConfig'] {
       oracle_type: 'fixed',
       learning_enabled: false,
       treasuryProtocolAnnualYield: 0,
+      simulationStepsPerYear: 8760,
     },
   };
 }
