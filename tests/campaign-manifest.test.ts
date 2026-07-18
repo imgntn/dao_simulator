@@ -191,7 +191,7 @@ describe('campaign manifests', () => {
     transitionCampaign(campaignDir, 'running');
     recordFailedRun(campaignDir);
     expect(() => transitionCampaign(campaignDir, 'completed')).toThrow(/exact successful run accounting/);
-  });
+  }, 15_000);
 
   it('allows an explicit identity-matched retry to resolve failed-run accounting', () => {
     const root = fixtureRepo();

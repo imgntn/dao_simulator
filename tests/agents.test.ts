@@ -53,6 +53,12 @@ describe('DAOMember base class', () => {
     expect(member.tokens).toBe(initialTokens + 50);
   });
 
+  it('does not double-count fatigue in an observed calibrated participation rate', () => {
+    member.calibratedVotingProbability = 0.25;
+    member.voterFatigue = 0.9;
+    expect(member.getEffectiveVotingProbability()).toBe(0.25);
+  });
+
   it('should decide vote based on optimism', () => {
     // Run multiple votes to check distribution
     const votes = { yes: 0, no: 0 };
@@ -263,6 +269,16 @@ describe('ProposalCreator agent', () => {
 
   it('should inherit from DAOMember', () => {
     expect(creator instanceof DAOMember).toBe(true);
+  });
+
+  it('creates no proposals when calibrated cadence is exactly zero', () => {
+    (
+      simulation as unknown as { proposalCreationProbability: number }
+    ).proposalCreationProbability = 0;
+    for (let index = 0; index < 100; index++) {
+      creator.step();
+    }
+    expect(simulation.dao.proposals).toHaveLength(0);
   });
 });
 

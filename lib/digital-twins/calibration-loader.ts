@@ -321,7 +321,7 @@ export class CalibrationLoader {
     // are fine-tuned from voter cluster data in simulation.ts applyCalibrationVotingProbabilities().
     if (Number.isFinite(profile.voting.avg_participation_rate)) {
       settings.voting_activity = Math.max(
-        0.005,
+        0,
         Math.min(0.95, profile.voting.avg_participation_rate as number)
       );
     }
@@ -332,7 +332,7 @@ export class CalibrationLoader {
     if (Number.isFinite(profile.proposals.avg_proposals_per_month)) {
       const proposalsPerStep =
         (profile.proposals.avg_proposals_per_month as number) / 720;
-      settings.proposal_creation_probability = Math.max(0.001, Math.min(0.05, proposalsPerStep));
+      settings.proposal_creation_probability = Math.max(0, Math.min(0.05, proposalsPerStep));
     }
 
     // Forum/comment probability

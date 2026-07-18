@@ -210,6 +210,22 @@ describe('CalibrationLoader', () => {
       expect(settings.proposal_creation_probability).toBeLessThan(0.05);
     });
 
+    it('preserves observed zero participation and proposal cadence', () => {
+      const profile = makeProfile({
+        voting: {
+          ...makeProfile().voting,
+          avg_participation_rate: 0,
+        },
+        proposals: {
+          ...makeProfile().proposals,
+          avg_proposals_per_month: 0,
+        },
+      });
+      const settings = CalibrationLoader.toSettings(profile);
+      expect(settings.voting_activity).toBe(0);
+      expect(settings.proposal_creation_probability).toBe(0);
+    });
+
     it('converts market volatility', () => {
       const profile = makeProfile();
       const settings = CalibrationLoader.toSettings(profile);
@@ -227,7 +243,7 @@ describe('CalibrationLoader', () => {
     it('clamps voting activity to valid range', () => {
       const low = makeProfile();
       low.voting.avg_participation_rate = 0.001;
-      expect(CalibrationLoader.toSettings(low).voting_activity).toBe(0.005);
+      expect(CalibrationLoader.toSettings(low).voting_activity).toBe(0.001);
 
       const high = makeProfile();
       high.voting.avg_participation_rate = 0.99;

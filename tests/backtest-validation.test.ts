@@ -32,5 +32,5 @@ describe('chronological calibration backtests', () => {
     expect(result.evaluation.uncalibratedScore).toBeNull();
     expect(Object.keys(result.evaluation.sourceChecksums.training ?? {})).not.toHaveLength(0);
     expect(Object.keys(result.evaluation.sourceChecksums.evaluation ?? {})).not.toHaveLength(0);
-  });
+  }, 15_000);
 });

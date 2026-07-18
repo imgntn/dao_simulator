@@ -394,10 +394,10 @@ export class DAOMember implements Agent {
    */
   getEffectiveVotingProbability(): number {
     // Per-agent calibrated probability bypasses generic apathy/salience/boost logic.
-    // This is set from voter cluster data for historically calibrated simulations.
+    // This is an observed per-proposal participation rate, so historical fatigue
+    // is already included and must not be multiplied in a second time.
     if (this.calibratedVotingProbability !== undefined) {
-      // Still apply fatigue so agents who vote heavily slow down
-      return Math.min(1, Math.max(0, this.calibratedVotingProbability * (1 - this.voterFatigue)));
+      return Math.min(1, Math.max(0, this.calibratedVotingProbability));
     }
 
     const baseActivity = this.model.dao?.votingActivity ?? 0.3;
