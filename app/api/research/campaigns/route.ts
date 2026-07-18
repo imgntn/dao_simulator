@@ -11,8 +11,10 @@ export async function GET(request: NextRequest) {
   if (authError) return authError;
   try {
     const verify = request.nextUrl.searchParams.get('verify') === '1';
+    const includeRuns = request.nextUrl.searchParams.get('includeRuns') === '1';
+    const campaignId = request.nextUrl.searchParams.get('campaignId') ?? undefined;
     return NextResponse.json(
-      { campaigns: listCampaignEvidence(projectRoot(), { verify }) },
+      { campaigns: listCampaignEvidence(projectRoot(), { verify, includeRuns, campaignId }) },
       { headers: noStoreHeaders() },
     );
   } catch (error) {

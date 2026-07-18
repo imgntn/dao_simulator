@@ -15,16 +15,32 @@ export interface CampaignEvidenceSummary {
   conditionCounts: Record<string, number>;
   analysis: unknown | null;
   claims: unknown | null;
+  runMetadataOmitted: boolean;
+  totalRunMetadata: number;
+}
+
+export interface CampaignRunMetadataPage {
+  campaignId: string;
+  query: string;
+  offset: number;
+  limit: number;
+  total: number;
+  runs: CampaignManifest['runs'];
 }
 
 export function listCampaignEvidence(
   rootDir: string,
-  options: { verify?: boolean } = {},
+  options: { verify?: boolean; includeRuns?: boolean; campaignId?: string } = {},
 ): CampaignEvidenceSummary[] {
-  const manifests = [
+  const discoveredManifests = [
     ...findManifestFiles(path.join(rootDir, 'artifacts', 'campaigns')),
     ...findManifestFiles(path.join(rootDir, 'results', 'campaigns')),
   ];
+  const manifests = options.campaignId
+    ? discoveredManifests.filter(
+      manifestPath => path.basename(path.dirname(manifestPath)) === options.campaignId
+    )
+    : discoveredManifests;
   return manifests.map(manifestPath => {
     const campaignDir = path.dirname(manifestPath);
     const manifest = loadCampaign(campaignDir);
@@ -32,15 +48,54 @@ export function listCampaignEvidence(
     for (const run of manifest.runs) {
       conditionCounts[run.conditionId] = (conditionCounts[run.conditionId] ?? 0) + 1;
     }
+    const totalRunMetadata = manifest.runs.length;
     return {
       path: path.relative(rootDir, campaignDir).replace(/\\/g, '/'),
-      manifest,
+      manifest: options.includeRuns === false ? { ...manifest, runs: [] } : manifest,
       verification: options.verify ? verifyCampaign(campaignDir) : null,
       conditionCounts,
       analysis: readIndexedJson(campaignDir, manifest, 'campaign-analysis'),
       claims: readIndexedJson(campaignDir, manifest, 'claim-registry'),
+      runMetadataOmitted: options.includeRuns === false,
+      totalRunMetadata,
     };
   }).sort((a, b) => b.manifest.createdAt.localeCompare(a.manifest.createdAt));
+}
+
+export function listCampaignRunMetadata(
+  rootDir: string,
+  campaignId: string,
+  options: { query?: string; offset?: number; limit?: number } = {},
+): CampaignRunMetadataPage {
+  const campaignDir = locateCampaignDir(rootDir, campaignId);
+  const manifest = loadCampaign(campaignDir);
+  if (manifest.state !== 'verified') {
+    throw new Error(`Campaign is not verified: ${campaignId}`);
+  }
+  const query = (options.query ?? '').trim().toLowerCase();
+  if (query.length > 200) throw new Error('Run query is too long');
+  const offset = options.offset ?? 0;
+  const limit = options.limit ?? 50;
+  if (!Number.isSafeInteger(offset) || offset < 0) {
+    throw new Error('Run offset must be a non-negative integer');
+  }
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
+    throw new Error('Run limit must be an integer from 1 to 200');
+  }
+  const matching = query
+    ? manifest.runs.filter(run =>
+      [run.runId, run.experimentId, run.conditionId, String(run.seed)]
+        .some(value => value.toLowerCase().includes(query))
+    )
+    : manifest.runs;
+  return {
+    campaignId,
+    query,
+    offset,
+    limit,
+    total: matching.length,
+    runs: matching.slice(offset, offset + limit),
+  };
 }
 
 export function readVerifiedCampaignRun(
@@ -48,17 +103,8 @@ export function readVerifiedCampaignRun(
   campaignId: string,
   runId: string,
 ): unknown {
-  if (!/^[a-z0-9][a-z0-9._-]+$/i.test(campaignId)) {
-    throw new Error('Invalid campaign identifier');
-  }
   if (!runId.trim() || runId.length > 240) throw new Error('Invalid run identifier');
-  const candidates = [
-    path.join(rootDir, 'artifacts', 'campaigns', campaignId),
-    path.join(rootDir, 'results', 'campaigns', campaignId),
-  ].filter(candidate => fs.existsSync(path.join(candidate, 'campaign-manifest.json')));
-  if (candidates.length === 0) throw new Error(`Campaign not found: ${campaignId}`);
-  if (candidates.length > 1) throw new Error(`Campaign identifier is ambiguous: ${campaignId}`);
-  const campaignDir = candidates[0];
+  const campaignDir = locateCampaignDir(rootDir, campaignId);
   const manifest = loadCampaign(campaignDir);
   if (manifest.state !== 'verified') throw new Error(`Campaign is not verified: ${campaignId}`);
   const verification = verifyCampaign(campaignDir);
@@ -72,6 +118,19 @@ export function readVerifiedCampaignRun(
     throw new Error('Run path escapes the campaign');
   }
   return JSON.parse(fs.readFileSync(absolutePath, 'utf8')) as unknown;
+}
+
+function locateCampaignDir(rootDir: string, campaignId: string): string {
+  if (!/^[a-z0-9][a-z0-9._-]+$/i.test(campaignId)) {
+    throw new Error('Invalid campaign identifier');
+  }
+  const candidates = [
+    path.join(rootDir, 'artifacts', 'campaigns', campaignId),
+    path.join(rootDir, 'results', 'campaigns', campaignId),
+  ].filter(candidate => fs.existsSync(path.join(candidate, 'campaign-manifest.json')));
+  if (candidates.length === 0) throw new Error(`Campaign not found: ${campaignId}`);
+  if (candidates.length > 1) throw new Error(`Campaign identifier is ambiguous: ${campaignId}`);
+  return candidates[0];
 }
 
 function findManifestFiles(baseDir: string): string[] {

@@ -10,6 +10,7 @@ import {
   transitionCampaign,
 } from '../lib/research/campaign-manifest';
 import {
+  listCampaignRunMetadata,
   listCampaignEvidence,
   readVerifiedCampaignRun,
 } from '../lib/research/campaign-evidence';
@@ -74,6 +75,22 @@ describe('campaign Evidence source', () => {
     expect(listed[0].conditionCounts).toEqual({ control: 1 });
     expect(listed[0].analysis).toEqual({ schemaVersion: 1 });
     expect(listed[0].claims).toEqual([]);
+    expect(listed[0].runMetadataOmitted).toBe(false);
+    expect(listed[0].totalRunMetadata).toBe(1);
+    const compact = listCampaignEvidence(root, { includeRuns: false });
+    expect(compact[0].manifest.runs).toEqual([]);
+    expect(compact[0].conditionCounts).toEqual({ control: 1 });
+    expect(compact[0].totalRunMetadata).toBe(1);
+    expect(listCampaignEvidence(root, { campaignId: 'absent' })).toEqual([]);
+    expect(listCampaignEvidence(root, { campaignId: 'pilot-1' })).toHaveLength(1);
+    expect(listCampaignRunMetadata(root, 'pilot-1', { query: '42' })).toMatchObject({
+      campaignId: 'pilot-1',
+      total: 1,
+      runs: [expect.objectContaining({ runId: 'run-1', seed: 42 })],
+    });
+    expect(listCampaignRunMetadata(root, 'pilot-1', { query: 'absent' }).total).toBe(0);
+    expect(() => listCampaignRunMetadata(root, 'pilot-1', { limit: 201 }))
+      .toThrow('Run limit must be an integer from 1 to 200');
     expect(readVerifiedCampaignRun(root, 'pilot-1', 'run-1')).toEqual({ ok: true });
     expect(() => readVerifiedCampaignRun(root, 'pilot-1', 'missing'))
       .toThrow('Run not found');

@@ -1,6 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+type EvidenceView = 'overview' | 'effects' | 'claims' | 'runs' | 'metrics';
+
+const EVIDENCE_VIEWS: Array<{ id: EvidenceView; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'effects', label: 'Effects' },
+  { id: 'claims', label: 'Claims' },
+  { id: 'runs', label: 'Source runs' },
+  { id: 'metrics', label: 'Metrics' },
+];
 
 interface CampaignRecord {
   path: string;
@@ -45,6 +55,8 @@ interface CampaignRecord {
   conditionCounts: Record<string, number>;
   analysis: unknown | null;
   claims: unknown | null;
+  runMetadataOmitted: boolean;
+  totalRunMetadata: number;
 }
 
 interface MetricDefinition {
@@ -66,6 +78,8 @@ export function EvidenceWorkbench() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [excludedCampaignCount, setExcludedCampaignCount] = useState(0);
+  const [view, setView] = useState<EvidenceView>('overview');
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -90,7 +104,24 @@ export function EvidenceWorkbench() {
       setExcludedCampaignCount(allCampaigns.length - nextCampaigns.length);
       setCampaigns(nextCampaigns);
       setMetrics(metricPayload.metrics ?? []);
-      setSelectedId(current => current ?? nextCampaigns[0]?.manifest.campaignId ?? null);
+      const params = new URLSearchParams(window.location.search);
+      const requestedCampaign = params.get('campaign');
+      const requestedView = params.get('view');
+      if (EVIDENCE_VIEWS.some(candidate => candidate.id === requestedView)) {
+        setView(requestedView as EvidenceView);
+      }
+      setSelectedId(current => {
+        if (current && nextCampaigns.some(campaign => campaign.manifest.campaignId === current)) {
+          return current;
+        }
+        if (
+          requestedCampaign
+          && nextCampaigns.some(campaign => campaign.manifest.campaignId === requestedCampaign)
+        ) {
+          return requestedCampaign;
+        }
+        return nextCampaigns[0]?.manifest.campaignId ?? null;
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -102,6 +133,14 @@ export function EvidenceWorkbench() {
     void load();
   }, [load, attempt]);
 
+  useEffect(() => {
+    if (!selectedId) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('campaign', selectedId);
+    url.searchParams.set('view', view);
+    window.history.replaceState(null, '', url);
+  }, [selectedId, view]);
+
   const selected = campaigns.find(item => item.manifest.campaignId === selectedId) ?? null;
   const analysis = asRecord(selected?.analysis);
   const pairedEffects = Array.isArray(analysis?.pairedEffects) ? analysis.pairedEffects : [];
@@ -109,18 +148,33 @@ export function EvidenceWorkbench() {
   const hierarchical = Array.isArray(analysis?.hierarchical) ? analysis.hierarchical : [];
   const timeSeries = arrayOfRecords(analysis?.timeSeries);
 
-  const exportBundle = () => {
+  const exportBundle = async () => {
     if (!selected) return;
-    const contents = JSON.stringify({
-      exportedAt: new Date().toISOString(),
-      campaign: selected,
-      metricRegistry: metrics,
-    }, null, 2);
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
-    link.download = `${selected.manifest.campaignId}-evidence-bundle.json`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    setExporting(true);
+    try {
+      const response = await fetch(
+        `/api/research/campaigns?verify=1&includeRuns=1&campaignId=${encodeURIComponent(selected.manifest.campaignId)}`,
+        { cache: 'no-store' },
+      );
+      if (!response.ok) throw new Error(`Evidence export returned HTTP ${response.status}`);
+      const payload = await response.json();
+      const fullCampaign = (payload.campaigns as CampaignRecord[] | undefined)?.[0];
+      if (!fullCampaign) throw new Error('Selected campaign is unavailable for export');
+      const contents = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        campaign: fullCampaign,
+        metricRegistry: metrics,
+      }, null, 2);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+      link.download = `${selected.manifest.campaignId}-evidence-bundle.json`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -158,7 +212,13 @@ export function EvidenceWorkbench() {
             </p>
           )}
         </div>
-        <button className="evidence-button" onClick={exportBundle}>Export research bundle</button>
+        <button
+          className="evidence-button"
+          onClick={() => void exportBundle()}
+          disabled={exporting}
+        >
+          {exporting ? 'Verifying export…' : 'Export research bundle'}
+        </button>
       </header>
 
       <div className="grid xl:grid-cols-[280px_minmax(0,1fr)] gap-4">
@@ -167,7 +227,11 @@ export function EvidenceWorkbench() {
           {campaigns.map(campaign => (
             <button
               key={campaign.manifest.campaignId}
-              onClick={() => setSelectedId(campaign.manifest.campaignId)}
+              onClick={() => {
+                setSelectedId(campaign.manifest.campaignId);
+                setView('overview');
+              }}
+              aria-current={campaign.manifest.campaignId === selectedId ? 'page' : undefined}
               className="w-full text-left rounded p-2 mt-1 border"
               style={{
                 borderColor: campaign.manifest.campaignId === selectedId ? 'var(--sim-accent)' : 'var(--sim-border)',
@@ -185,29 +249,56 @@ export function EvidenceWorkbench() {
         {selected && (
           <div className="space-y-4 min-w-0">
             <CampaignHeader campaign={selected} />
-            <AnalysisOverview analysis={analysis} />
-            <ConditionTable campaign={selected} analysis={analysis} />
-            <AnalysisDiagnostics analysis={analysis} />
+            <nav
+              className="evidence-card flex gap-1 overflow-x-auto p-1"
+              aria-label="Evidence views"
+            >
+              {EVIDENCE_VIEWS.map(item => (
+                <button
+                  key={item.id}
+                  className="rounded px-3 py-2 text-xs whitespace-nowrap"
+                  style={{
+                    color: view === item.id ? 'var(--sim-accent)' : 'var(--sim-text-muted)',
+                    background: view === item.id ? 'var(--sim-surface-hover)' : 'transparent',
+                  }}
+                  aria-current={view === item.id ? 'page' : undefined}
+                  onClick={() => setView(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
 
-            <section className="grid lg:grid-cols-2 gap-4" aria-label="Inferential results">
-              <EvidencePanel title="Paired effects" empty={pairedEffects.length === 0}>
-                {pairedEffects.map((effect, index) => (
-                  <PairedEffectPlot key={index} effect={asRecord(effect) ?? {}} />
-                ))}
-              </EvidencePanel>
-              <EvidencePanel title="Cross-DAO forest" empty={hierarchical.length === 0}>
-                {hierarchical.map((model, index) => (
-                  <ForestPlot key={index} model={asRecord(model) ?? {}} />
-                ))}
-              </EvidencePanel>
-              <EvidencePanel title="Factorial effects" empty={factorialModels.length === 0}>
-                {factorialModels.map((model, index) => (
-                  <CoefficientPlot key={index} model={asRecord(model) ?? {}} />
-                ))}
-              </EvidencePanel>
-              <EvidencePanel title="Time-series uncertainty and events" empty={timeSeries.length === 0}>
-                <TimeSeriesExplorer series={timeSeries} />
-              </EvidencePanel>
+            {view === 'overview' && (
+              <>
+                <AnalysisOverview analysis={analysis} />
+                <ConditionTable campaign={selected} analysis={analysis} />
+                <AnalysisDiagnostics analysis={analysis} />
+              </>
+            )}
+            {view === 'effects' && (
+              <section className="grid lg:grid-cols-2 gap-4" aria-label="Inferential results">
+                <EvidencePanel title="Paired effects" empty={pairedEffects.length === 0}>
+                  {pairedEffects.map((effect, index) => (
+                    <PairedEffectPlot key={index} effect={asRecord(effect) ?? {}} />
+                  ))}
+                </EvidencePanel>
+                <EvidencePanel title="Cross-DAO forest" empty={hierarchical.length === 0}>
+                  {hierarchical.map((model, index) => (
+                    <ForestPlot key={index} model={asRecord(model) ?? {}} />
+                  ))}
+                </EvidencePanel>
+                <EvidencePanel title="Factorial effects" empty={factorialModels.length === 0}>
+                  {factorialModels.map((model, index) => (
+                    <CoefficientPlot key={index} model={asRecord(model) ?? {}} />
+                  ))}
+                </EvidencePanel>
+                <EvidencePanel title="Time-series uncertainty and events" empty={timeSeries.length === 0}>
+                  <TimeSeriesExplorer series={timeSeries} />
+                </EvidencePanel>
+              </section>
+            )}
+            {view === 'claims' && (
               <EvidencePanel title="Claims" empty={!selected.claims}>
                 <ClaimCards
                   registry={asRecord(selected.claims)}
@@ -215,30 +306,17 @@ export function EvidenceWorkbench() {
                   onMetricSelect={setSelectedMetric}
                 />
               </EvidencePanel>
-            </section>
-
-            <RunDrilldown campaign={selected} />
-            <MetricRegistry metrics={metrics} onSelect={setSelectedMetric} />
+            )}
+            {view === 'runs' && <RunDrilldown campaign={selected} />}
+            {view === 'metrics' && (
+              <MetricRegistry metrics={metrics} onSelect={setSelectedMetric} />
+            )}
           </div>
         )}
       </div>
 
       {selectedMetric && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`${selectedMetric.id} metric definition`}>
-          <div className="evidence-card p-5 max-w-xl w-full">
-            <div className="flex justify-between gap-4">
-              <h2 className="font-mono font-semibold">{selectedMetric.id} v{selectedMetric.definitionVersion}</h2>
-              <button onClick={() => setSelectedMetric(null)} aria-label="Close metric definition">×</button>
-            </div>
-            <dl className="mt-4 grid grid-cols-[7rem_1fr] gap-2 text-xs">
-              <dt>Construct</dt><dd>{selectedMetric.construct}</dd>
-              <dt>Formula</dt><dd className="font-mono">{selectedMetric.formula}</dd>
-              <dt>Unit</dt><dd>{selectedMetric.unit}</dd>
-              <dt>Time basis</dt><dd>{selectedMetric.timeBasis}</dd>
-              <dt>Limits</dt><dd>{selectedMetric.interpretationLimits}</dd>
-            </dl>
-          </div>
-        </div>
+        <MetricDialog metric={selectedMetric} onClose={() => setSelectedMetric(null)} />
       )}
     </main>
   );
@@ -437,14 +515,63 @@ function BoxWhisker({
 
 function RunDrilldown({ campaign }: { campaign: CampaignRecord }) {
   const [query, setQuery] = useState('');
-  const normalizedQuery = query.trim().toLowerCase();
-  const matching = normalizedQuery
-    ? campaign.manifest.runs.filter(run =>
-      [run.runId, run.experimentId, run.conditionId, String(run.seed)]
-        .some(value => value.toLowerCase().includes(normalizedQuery))
-    )
-    : campaign.manifest.runs;
-  const rows = matching.slice(0, 100);
+  const [appliedQuery, setAppliedQuery] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState<{
+    total: number;
+    limit: number;
+    runs: CampaignRecord['manifest']['runs'];
+  }>({ total: 0, limit: 50, runs: [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAppliedQuery(query.trim());
+      setOffset(0);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    setOffset(0);
+  }, [campaign.manifest.campaignId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadPage = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({
+          query: appliedQuery,
+          offset: String(offset),
+          limit: '50',
+        });
+        const response = await fetch(
+          `/api/research/campaigns/${encodeURIComponent(campaign.manifest.campaignId)}/runs?${params}`,
+          { cache: 'no-store', signal: controller.signal },
+        );
+        if (!response.ok) throw new Error(`Run index returned HTTP ${response.status}`);
+        const payload = await response.json();
+        setPage({
+          total: Number(payload.total),
+          limit: Number(payload.limit),
+          runs: Array.isArray(payload.runs) ? payload.runs : [],
+        });
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+    void loadPage();
+    return () => controller.abort();
+  }, [appliedQuery, campaign.manifest.campaignId, offset]);
+
+  const end = Math.min(offset + page.runs.length, page.total);
   return (
     <section className="evidence-card p-4">
       <div className="flex flex-wrap justify-between gap-3">
@@ -456,13 +583,15 @@ function RunDrilldown({ campaign }: { campaign: CampaignRecord }) {
             onChange={event => setQuery(event.target.value)}
             className="ml-2 rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-1"
             placeholder="run, experiment, condition, seed"
+            type="search"
           />
         </label>
       </div>
-      <div className="overflow-x-auto mt-2 max-h-80">
+      {error && <p className="mt-3 text-xs text-red-400" role="alert">{error}</p>}
+      <div className="overflow-x-auto mt-2 max-h-96">
         <table className="w-full text-[10px]">
           <thead><tr className="text-left"><th>Run</th><th>Experiment</th><th>Condition</th><th>Seed</th><th>SHA-256</th><th>Artifact</th></tr></thead>
-          <tbody>{rows.map(run => (
+          <tbody>{page.runs.map(run => (
             <tr key={run.runId} className="border-t border-[var(--sim-border)]">
               <td className="font-mono py-1">{run.runId}</td><td>{run.experimentId}</td><td>{run.conditionId}</td><td>{run.seed}</td><td className="font-mono">{run.sha256.slice(0, 16)}…</td>
               <td>
@@ -479,11 +608,113 @@ function RunDrilldown({ campaign }: { campaign: CampaignRecord }) {
           ))}</tbody>
         </table>
       </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[10px] text-[var(--sim-text-muted)]" aria-live="polite">
+          {loading
+            ? 'Loading run index…'
+            : page.total === 0
+              ? 'No matching indexed runs.'
+              : `Showing ${offset + 1}–${end} of ${page.total} matching indexed runs.`}
+        </p>
+        <div className="flex gap-2">
+          <button
+            className="evidence-button"
+            disabled={loading || offset === 0}
+            onClick={() => setOffset(current => Math.max(0, current - page.limit))}
+          >
+            Previous
+          </button>
+          <button
+            className="evidence-button"
+            disabled={loading || end >= page.total}
+            onClick={() => setOffset(current => current + page.limit)}
+          >
+            Next
+          </button>
+        </div>
+      </div>
       <p className="text-[10px] text-[var(--sim-text-muted)] mt-2">
-        Showing {rows.length} of {matching.length} matching indexed runs. Each artifact request re-verifies the
-        campaign before returning configuration, metrics, timeline, and execution metadata.
+        Run metadata is paged from the immutable manifest. Each artifact request independently re-verifies
+        the campaign before returning configuration, metrics, timeline, and execution metadata.
       </p>
     </section>
+  );
+}
+
+function MetricDialog({
+  metric,
+  onClose,
+}: {
+  metric: MetricDefinition;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    closeRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      )].filter(element => !element.hasAttribute('disabled'));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [onClose]);
+
+  const titleId = `metric-dialog-${metric.id.replace(/[^a-z0-9_-]/gi, '-')}`;
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+      role="presentation"
+      onMouseDown={event => {
+        if (event.currentTarget === event.target) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="evidence-card p-5 max-w-xl w-full"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className="flex justify-between gap-4">
+          <h2 id={titleId} className="font-mono font-semibold">
+            {metric.id} v{metric.definitionVersion}
+          </h2>
+          <button ref={closeRef} onClick={onClose} aria-label="Close metric definition">×</button>
+        </div>
+        <dl className="mt-4 grid grid-cols-[7rem_1fr] gap-2 text-xs">
+          <dt>Construct</dt><dd>{metric.construct}</dd>
+          <dt>Formula</dt><dd className="font-mono">{metric.formula}</dd>
+          <dt>Unit</dt><dd>{metric.unit}</dd>
+          <dt>Time basis</dt><dd>{metric.timeBasis}</dd>
+          <dt>Limits</dt><dd>{metric.interpretationLimits}</dd>
+        </dl>
+      </div>
+    </div>
   );
 }
 
@@ -536,6 +767,19 @@ function PairedEffectPlot({ effect }: { effect: Record<string, unknown> }) {
         {' · '}adjusted p {formatNumber(effect.adjustedPValue)} · dz {formatNumber(effect.cohensDz)}
       </p>
       <p className="text-[10px] mt-1"><span className="rounded border px-1">{status}</span> · n={String(effect.nPairs ?? '—')} paired seeds</p>
+      <details className="mt-2 text-[10px]">
+        <summary className="cursor-pointer">Paired-difference data</summary>
+        <div className="mt-1 max-h-40 overflow-auto">
+          <table className="w-full">
+            <thead><tr className="text-left"><th>Pair</th><th>Difference</th></tr></thead>
+            <tbody>{differences.map((value, index) => (
+              <tr key={index} className="border-t border-[var(--sim-border)]">
+                <td>{index + 1}</td><td>{formatNumber(value)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
@@ -560,6 +804,24 @@ function ForestPlot({ model }: { model: Record<string, unknown> }) {
         </svg>;
       })}
       <p className="text-[10px]">Pooled {formatNumber(model.pooledEstimate)} · 95% CI {formatInterval(model.confidenceInterval)} · I² {formatNumber(Number(model.iSquared) * 100)}%</p>
+      <details className="text-[10px]">
+        <summary className="cursor-pointer">Accessible effect table</summary>
+        <table className="mt-1 w-full">
+          <thead><tr className="text-left"><th>DAO</th><th>Estimate</th><th>Standard error</th><th>95% CI</th></tr></thead>
+          <tbody>{effects.map((effect, index) => {
+            const estimate = Number(effect.estimate);
+            const se = Number(effect.standardError);
+            return (
+              <tr key={index} className="border-t border-[var(--sim-border)]">
+                <td>{String(effect.daoId)}</td>
+                <td>{formatNumber(estimate)}</td>
+                <td>{formatNumber(se)}</td>
+                <td>[{formatNumber(estimate - 1.96 * se)}, {formatNumber(estimate + 1.96 * se)}]</td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </details>
     </div>
   );
 }
@@ -754,6 +1016,28 @@ function FactorialResponsePlot({ model }: { model: Record<string, unknown> }) {
           </span>
         ))}
       </div>
+      <details className="mt-2 text-[10px]">
+        <summary className="cursor-pointer">Accessible response table</summary>
+        <div className="mt-1 max-h-56 overflow-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="text-left">
+                <th>{effectiveX}</th>
+                {effectiveSeries && <th>{effectiveSeries}</th>}
+                <th>Mean</th><th>95% CI</th>
+              </tr>
+            </thead>
+            <tbody>{visible.map(point => (
+              <tr key={point.label} className="border-t border-[var(--sim-border)]">
+                <td>{point.xLevel}</td>
+                {effectiveSeries && <td>{point.seriesLevel}</td>}
+                <td>{formatNumber(point.mean)}</td>
+                <td>[{formatNumber(point.lower)}, {formatNumber(point.upper)}]</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </details>
       <p className="text-[10px] text-[var(--sim-text-muted)] mt-1">
         Points are raw condition means; bars are 95% mean intervals. Use the held-factor controls to inspect declared interactions without averaging over other mechanisms.
       </p>
@@ -852,6 +1136,21 @@ function TimeSeriesExplorer({ series }: { series: Record<string, unknown>[] }) {
         {String(selected.intervalMethod ?? 'No interval method recorded.')}
         {annotations.length > 0 ? ` ${annotations.length} scheduled event annotation(s) shown as dashed lines.` : ''}
       </p>
+      <details className="mt-2 text-[10px]">
+        <summary className="cursor-pointer">Accessible trajectory table</summary>
+        <div className="mt-1 max-h-56 overflow-auto">
+          <table className="w-full">
+            <thead><tr className="text-left"><th>Step</th><th>Mean</th><th>95% CI</th></tr></thead>
+            <tbody>{values.map(value => (
+              <tr key={value.step} className="border-t border-[var(--sim-border)]">
+                <td>{value.step}</td>
+                <td>{formatNumber(value.mean)}</td>
+                <td>[{formatNumber(value.lower)}, {formatNumber(value.upper)}]</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
