@@ -208,6 +208,13 @@ export function generatePublicationArtifacts(
     contents: claimsCsv(selectedClaims),
     mediaType: 'text/csv',
   });
+  outputs.set('claims.json', {
+    contents: `${JSON.stringify({
+      ...claims,
+      claims: selectedClaims,
+    }, null, 2)}\n`,
+    mediaType: 'application/json',
+  });
   outputs.set('tables/condition-descriptives.csv', {
     contents: conditionsCsv(experiments),
     mediaType: 'text/csv',

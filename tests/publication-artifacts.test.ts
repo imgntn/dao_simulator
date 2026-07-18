@@ -246,6 +246,10 @@ describe('verified publication artifact generation', () => {
     expect(verifyPublicationBundle(outputDir)).toEqual([]);
     expect(fs.readFileSync(path.join(outputDir, 'fragments', 'results.tex'), 'utf8'))
       .toContain(first.scope.claimIds[0]);
+    const bundledClaims = JSON.parse(
+      fs.readFileSync(path.join(outputDir, 'claims.json'), 'utf8'),
+    ) as { claims: Array<{ id: string }> };
+    expect(bundledClaims.claims.map(claim => claim.id)).toEqual(first.scope.claimIds);
     expect(fs.readFileSync(path.join(outputDir, 'RESULTS.md'), 'utf8'))
       .toContain('model-conditional simulation findings');
     expect(fs.readFileSync(path.join(outputDir, 'tables', 'calibration-holdout.csv'), 'utf8'))
