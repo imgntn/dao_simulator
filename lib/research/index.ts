@@ -51,6 +51,10 @@ export {
   type RunProgress,
   type ProgressCallback,
 } from './experiment-runner';
+export {
+  buildStableRunId,
+  RUN_IDENTITY_SCHEMA_VERSION,
+} from './run-identity';
 
 // Exporter
 export {
@@ -77,11 +81,25 @@ export {
 export {
   checkInvariants,
   calculateInitialTokenSupply,
+  captureTokenSupply,
+  captureAllTokenSupplies,
+  createAssetSupplyBaselines,
+  checkTokenConservation,
+  checkAllTokenConservation,
   InvariantTracker,
+  type AssetSupplyBaseline,
   type InvariantViolation,
   type InvariantCheckResult,
   type InvariantConfig,
 } from './invariant-checker';
+
+export {
+  BUILTIN_METRIC_IDS,
+  METRIC_REGISTRY,
+  getMetricDefinition,
+  type MetricDefinition,
+  type MetricObservation,
+} from './metric-registry';
 
 // Regression Tester
 export {
@@ -256,3 +274,4 @@ export {
   adaptiveEpisodeCount,
   setupValidationLlmCache,
 } from './validation-cost-control';
+export * from './confirmatory-analysis';

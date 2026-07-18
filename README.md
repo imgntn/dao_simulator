@@ -21,6 +21,18 @@ npm.cmd run build
 
 Requires Node.js 22+ (Next.js 16).
 
+For publication evidence, use the campaign verifier and deterministic
+reproduction driver rather than the legacy standalone experiment command:
+
+```bash
+npm run reproduce -- --campaign artifacts/campaigns/<campaign-id> --profile artifacts
+```
+
+The `full` profile also runs linting, type checking, the complete unit and
+Python test suites, and a production build. See
+[`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) for local and container
+workflows, evidence identities, and clean campaign reruns.
+
 Open the URL printed by `npm run dev` and visit `/simulate` to launch the interactive Sanctum simulator. By default the app tries `http://127.0.0.1:7884` and automatically moves to the next free port if needed. The simulation engine runs in a Web Worker off the main thread; use play/pause/step/reset to drive it in real time while the Sanctum scene, metrics, heatmap, delegation graph, and event feed update.
 
 ## Highlights

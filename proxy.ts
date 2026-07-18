@@ -34,8 +34,8 @@ function buildContentSecurityPolicy(nonce: string): string {
     "child-src 'self' blob:",
     "media-src 'self' blob: data:",
     "manifest-src 'self'",
-    "upgrade-insecure-requests",
-  ].join('; ');
+    isDevelopment ? null : "upgrade-insecure-requests",
+  ].filter(Boolean).join('; ');
 }
 
 function withSecurityHeaders(response: NextResponse, nonce: string): NextResponse {

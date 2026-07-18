@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ExperimentConfig, MetricsSummary } from '../lib/research/experiment-config';
+import { ExperimentRunner } from '../lib/research/experiment-runner';
+import { BatchRunner, type BatchCheckpoint } from '../lib/research/batch-runner';
+import { canonicalJson, sha256 } from '../lib/research/campaign-manifest';
+
+function makeConfig(workers: number): ExperimentConfig {
+  return {
+    name: 'Execution Equivalence',
+    baseConfig: {
+      template: 'compound',
+      population: {
+        totalMembers: 12,
+        distribution: [
+          { archetype: 'passive_holder', percentage: 50 },
+          { archetype: 'active_voter', percentage: 50 },
+        ],
+      },
+    },
+    sweep: {
+      parameter: 'simulation.voting_activity',
+      values: [0.1, 0.4],
+    },
+    execution: {
+      runsPerConfig: 2,
+      stepsPerRun: 5,
+      seedStrategy: 'sequential',
+      baseSeed: 9137,
+      workers,
+    },
+    metrics: [
+      { name: 'Final Treasury', type: 'builtin', builtin: 'final_treasury' },
+      { name: 'Final Gini', type: 'builtin', builtin: 'final_gini' },
+      { name: 'Total Proposals', type: 'builtin', builtin: 'total_proposals' },
+      {
+        name: 'Token Conservation Error',
+        type: 'builtin',
+        builtin: 'token_conservation_error',
+      },
+    ],
+    output: {
+      directory: 'unused',
+      formats: ['json'],
+      includeTimeline: false,
+    },
+  };
+}
+
+function observedValues(summaries: MetricsSummary[]): unknown {
+  return summaries.map(summary => ({
+    sweepValue: summary.sweepValue,
+    runCount: summary.runCount,
+    metrics: summary.metrics.map(metric => ({
+      name: metric.name,
+      values: metric.values,
+    })),
+  }));
+}
+
+describe('experiment execution equivalence', () => {
+  it('executes each horizon-sensitivity condition for its declared number of steps', async () => {
+    const config = makeConfig(1);
+    config.sweep = {
+      parameter: 'research_horizon_steps',
+      values: [2, 5],
+    };
+    config.execution.runsPerConfig = 1;
+
+    const planned = new BatchRunner(config, { concurrency: 1 }).generateTasks();
+    const results = await Promise.all(
+      planned.map((task) =>
+        new ExperimentRunner(config).runSingle(
+          task.daoConfig,
+          task.seed,
+          task.sweepValue,
+          task.runIndex,
+          task.stepsPerRun
+        )
+      )
+    );
+
+    expect(results.map((result) => result.stepsCompleted)).toEqual([2, 5]);
+    expect(results.map((result) => result.sweepValue)).toEqual([2, 5]);
+  });
+
+  it('uses seed sweep values as condition-specific seed bases', () => {
+    const config = makeConfig(1);
+    config.sweep = { parameter: 'seed', values: [42, 123, 456] };
+    config.execution.runsPerConfig = 2;
+
+    const tasks = new BatchRunner(config, { concurrency: 1 }).generateTasks();
+    expect(tasks.map(task => task.seed)).toEqual([42, 43, 123, 124, 456, 457]);
+    expect(tasks.map(task => (task.daoConfig as { seed?: number }).seed)).toEqual([
+      42, 42, 123, 123, 456, 456,
+    ]);
+  });
+
+  it(
+    'produces identical per-run observations sequentially and with worker processes',
+    async () => {
+      const sequential = await new ExperimentRunner(makeConfig(1)).run();
+      for (const workerCount of [2, 3]) {
+        const parallel = await new ExperimentRunner(makeConfig(workerCount)).run();
+        expect(parallel.failedRuns).toBe(0);
+        expect(parallel.totalRuns).toBe(sequential.totalRuns);
+        expect(observedValues(parallel.metricsSummary)).toEqual(
+          observedValues(sequential.metricsSummary)
+        );
+      }
+    },
+    30_000
+  );
+
+  it(
+    'resumes a non-prefix checkpoint without rerunning completed tasks',
+    async () => {
+      const config = makeConfig(1);
+      const checkpointDir = await fs.mkdtemp(join(tmpdir(), 'dao-sim-resume-'));
+
+      try {
+        const planningRunner = new BatchRunner(config, { concurrency: 1 });
+        const tasks = planningRunner.generateTasks();
+        const completedTask = tasks[2];
+        const completedResult = await new ExperimentRunner(config).runSingle(
+          completedTask.daoConfig,
+          completedTask.seed,
+          completedTask.sweepValue,
+          completedTask.runIndex
+        );
+        const checkpoint: BatchCheckpoint = {
+          experimentName: config.name,
+          configHash: `sha256:${sha256(canonicalJson(config))}`,
+          totalRuns: tasks.length,
+          completedRunIds: [completedTask.id],
+          completedResults: [completedResult],
+          failedRunIds: [],
+          timestamp: new Date(0).toISOString(),
+        };
+        await fs.writeFile(
+          join(checkpointDir, 'Execution-Equivalence.checkpoint.json'),
+          JSON.stringify(checkpoint)
+        );
+
+        const resumed = await new BatchRunner(config, {
+          concurrency: 1,
+          checkpointDir,
+          checkpointInterval: 1,
+        }).run();
+
+        expect(resumed.failedRunIds).toEqual([]);
+        expect(resumed.results).toHaveLength(tasks.length);
+        expect(new Set(resumed.results.map(result => result.runId)).size).toBe(tasks.length);
+        expect(resumed.results.map(result => result.runId)).toEqual(
+          tasks.map(task => task.id)
+        );
+      } finally {
+        await fs.rm(checkpointDir, { recursive: true, force: true });
+      }
+    },
+    30_000
+  );
+});

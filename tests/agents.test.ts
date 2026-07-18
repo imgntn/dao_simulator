@@ -33,6 +33,20 @@ describe('DAOMember base class', () => {
     expect(member.stakedTokens).toBe(0);
   });
 
+  it('tracks primary and secondary assets in distinct wallets', () => {
+    member.creditAsset('USDC', 75);
+    member.debitAsset('USDC', 20);
+
+    expect(member.tokens).toBe(100);
+    expect(member.getAssetBalance(simulation.dao.tokenSymbol)).toBe(100);
+    expect(member.getAssetBalance('DAO_TOKEN')).toBe(100);
+    expect(member.getAssetBalance('USDC')).toBe(55);
+    expect(member.getAssetBalances()).toEqual({
+      [simulation.dao.tokenSymbol]: 100,
+      USDC: 55,
+    });
+  });
+
   it('should receive revenue share', () => {
     const initialTokens = member.tokens;
     member.receiveRevenueShare(50);

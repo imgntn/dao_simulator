@@ -28,3 +28,10 @@ can detect regressions immediately, without waiting hours for a first real gener
 - Config hash: `5ff76ac80237904e`
 - DAOs: 14
 - Average score: 0.840
+
+## v1 — 2026-07-17 — Publication-readiness baseline regenerated after chronological holdout and missing-data schema correction
+
+- Git SHA: `5829bdbea511af349fef6aed168d03912ca9baf9`
+- Config hash: `f2af9efb7755ff7d7104398740d2a13ef5c6793a4b6dfc6e92461fa803f5cec5`
+- DAOs: 14
+- Average score: 0.442

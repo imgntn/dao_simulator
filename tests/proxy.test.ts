@@ -11,6 +11,7 @@ function expectSecurityHeaders(response: Response) {
   expect(response.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
   expect(response.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
   expect(response.headers.get('Content-Security-Policy')).toContain(`'nonce-${response.headers.get('x-nonce')}'`);
+  expect(response.headers.get('Content-Security-Policy')).not.toContain('upgrade-insecure-requests');
 }
 
 describe('proxy', () => {

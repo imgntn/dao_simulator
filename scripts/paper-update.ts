@@ -752,7 +752,7 @@ function buildRqChecklistSection(metadata: PaperMetadata, sourcePath?: string): 
   output.push('');
   output.push('\\subsection*{Legend}');
   output.push('\\begin{itemize}');
-  output.push('  \\item[$\\Box$] todo');
+  output.push('  \\item[$\\Box$] open');
   output.push('  \\item[$\\boxtimes$] done');
   output.push('\\end{itemize}');
   output.push('');

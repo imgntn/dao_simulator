@@ -16,6 +16,7 @@ import { writeFileSync, mkdtempSync, readFileSync } from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { CalibrationValidator } from '../lib/research/calibration-validator';
+import type { ExperimentSummary } from '../lib/research/experiment-config';
 import { ValidationDiffer } from '../lib/research/validation-differ';
 import { FindingChecker } from '../lib/research/finding-checker';
 import { writeValidationReport, collectSuspectCommits } from '../lib/research/validation-report';
@@ -34,6 +35,15 @@ import {
   adaptiveEpisodeCount,
 } from '../lib/research/validation-cost-control';
 
+const AVAILABLE_ACCURACY_METRICS = [
+  'proposal_frequency_error',
+  'pass_rate_error',
+  'participation_rate_error',
+  'price_level_error',
+  'voter_concentration_error',
+  'forum_activity_error',
+] as const;
+
 function makeBaselineDao(daoId: string, score: number): CalibrationBaseline['perDao'][string] {
   return {
     daoId,
@@ -41,17 +51,18 @@ function makeBaselineDao(daoId: string, score: number): CalibrationBaseline['per
     passRate: 0.6,
     participation: 0.1,
     proposalFrequency: 5,
-    priceRmse: 0.2,
+    priceLevelError: 0.2,
     voterConcentration: 0.5,
     forumActivity: 5,
+    availableMetrics: [...AVAILABLE_ACCURACY_METRICS],
     ci95: {
-      overall_score: { mean: score, stdDev: 0.02, ci95Lower: score - 0.012, ci95Upper: score + 0.012, standardError: 0.006 },
-      proposal_frequency_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
-      pass_rate_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
-      participation_rate_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
-      price_trajectory_rmse: { mean: 0.2, stdDev: 0.05, ci95Lower: 0.17, ci95Upper: 0.23, standardError: 0.016 },
-      voter_concentration_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
-      forum_activity_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
+      overall_score: { mean: score, stdDev: 0.02, ci95Lower: score - 0.012, ci95Upper: score + 0.012, standardError: 0.006, sampleSize: 10 },
+      proposal_frequency_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016, sampleSize: 10 },
+      pass_rate_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016, sampleSize: 10 },
+      participation_rate_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016, sampleSize: 10 },
+      price_level_error: { mean: 0.2, stdDev: 0.05, ci95Lower: 0.17, ci95Upper: 0.23, standardError: 0.016, sampleSize: 10 },
+      voter_concentration_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016, sampleSize: 10 },
+      forum_activity_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016, sampleSize: 10 },
     },
   };
 }
@@ -72,11 +83,12 @@ function makeStubRunner(scoreOverride: (daoId: string) => number): BacktestRunne
             proposal_frequency_error: 0.1,
             pass_rate_error: 0.1,
             participation_rate_error: 0.1,
-            price_trajectory_rmse: 0.2,
+            price_level_error: 0.2,
             voter_concentration_error: 0.1,
             forum_activity_error: 0.1,
           },
           overall_score: score,
+          available_metrics: [...AVAILABLE_ACCURACY_METRICS],
           details: {
             sim_pass_rate: 0.6,
             sim_participation_rate: 0.1,
@@ -93,10 +105,11 @@ function makeStubRunner(scoreOverride: (daoId: string) => number): BacktestRunne
           proposal_frequency_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
           pass_rate_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
           participation_rate_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
-          price_trajectory_rmse: { mean: 0.2, stdDev: 0.05, ci95Lower: 0.17, ci95Upper: 0.23, standardError: 0.016 },
+          price_level_error: { mean: 0.2, stdDev: 0.05, ci95Lower: 0.17, ci95Upper: 0.23, standardError: 0.016 },
           voter_concentration_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
           forum_activity_error: { mean: 0.1, stdDev: 0.05, ci95Lower: 0.07, ci95Upper: 0.13, standardError: 0.016 },
         },
+        evaluation: {} as BacktestResult['evaluation'],
       };
     },
     runAllBacktests: async () => new Map(),
@@ -105,6 +118,57 @@ function makeStubRunner(scoreOverride: (daoId: string) => number): BacktestRunne
 }
 
 describe('calibration validation loop — self-test', () => {
+  it('executes full-suite experiments instead of substituting acceptance-range midpoints', async () => {
+    const executed: string[] = [];
+    const validator = new CalibrationValidator({
+      suite: 'full',
+      baselineVersion: 1,
+      daoIds: ['gitcoin'],
+      episodesOverride: 1,
+      stepsOverride: 1,
+      runner: makeStubRunner(() => 0.9),
+      experimentExecutor: async config => {
+        executed.push(config.name);
+        return {
+          totalRuns: 5,
+          successfulRuns: 5,
+          failedRuns: 0,
+          metricsSummary: [0, 1, 2, 3, 4].map(index => ({
+            sweepValue:
+              config.name === 'Black Swan Resilience'
+                ? `black_swan_frequency=${index === 0 ? 0 : index}`
+                : `condition=${index}`,
+            runCount: 1,
+            metrics: [
+              'Governance Activity Index',
+              'Voter Participation Rate',
+              'Proposal Pass Rate',
+            ].map(name => ({
+              name,
+              mean: index * 0.01,
+              median: index * 0.01,
+              std: 0,
+              min: index * 0.01,
+              max: index * 0.01,
+              values: [index * 0.01],
+              standardError: 0,
+              ci95: { lower: index * 0.01, upper: index * 0.01, level: 0.95 },
+              ci99: { lower: index * 0.01, upper: index * 0.01, level: 0.99 },
+              coefficientOfVariation: 0,
+              skewness: 0,
+            })),
+          })),
+        } as ExperimentSummary;
+      },
+    });
+
+    const run = await validator.run();
+    expect(executed).toHaveLength(5);
+    expect(
+      run.perExperiment?.['exp-11-advanced-mechanisms'].observedMagnitude
+    ).toBeCloseTo(0.025);
+  });
+
   it('flags a deliberately injected regression', async () => {
     const baseline: CalibrationBaseline = {
       version: 1,
@@ -222,8 +286,10 @@ describe('calibration validation loop — self-test', () => {
       perDao: {
         gitcoin: {
           daoId: 'gitcoin', score: 0.92, passRate: 0.85, participation: 0.12,
-          proposalFrequency: 3, priceRmse: 0.15, voterConcentration: 0.45,
+          proposalFrequency: 3, priceLevelError: 0.15, voterConcentration: 0.45,
           forumActivity: 5, ci95Lower: 0.9, ci95Upper: 0.94, episodes: 10, stepsPerEpisode: 720,
+          availableMetrics: [...AVAILABLE_ACCURACY_METRICS],
+          ci95: makeBaselineDao('gitcoin', 0.92).ci95,
         },
       },
       status: 'pass',

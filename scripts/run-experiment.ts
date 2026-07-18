@@ -210,11 +210,13 @@ function loadConfig(filePath: string): ExperimentConfig {
 
   // Apply defaults
   const config: ExperimentConfig = {
+    id: parsed.id,
     name: parsed.name || 'Unnamed Experiment',
     description: parsed.description,
     version: parsed.version,
     author: parsed.author,
     tags: parsed.tags,
+    research: parsed.research,
     baseConfig: parsed.baseConfig || {},
     sweep: parsed.sweep,
     mode: parsed.mode,

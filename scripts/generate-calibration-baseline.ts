@@ -110,12 +110,15 @@ async function main(): Promise<void> {
     perDao[daoId] = {
       daoId,
       score: result.averageReport.overall_score,
-      passRate: numOrZero(details['sim_pass_rate']),
-      participation: numOrZero(details['sim_participation_rate']),
-      proposalFrequency: numOrZero(details['sim_proposals_per_month']),
-      priceRmse: result.averageReport.metrics.price_trajectory_rmse,
-      voterConcentration: numOrZero(details['sim_voter_concentration']),
-      forumActivity: numOrZero(details['sim_forum_topics_per_month']),
+      passRate: finiteOrNull(details['sim_pass_rate']),
+      participation: finiteOrNull(details['sim_participation_rate']),
+      proposalFrequency: finiteOrNull(details['sim_proposals_per_month']),
+      priceLevelError: result.averageReport.available_metrics?.includes('price_level_error')
+        ? result.averageReport.metrics.price_level_error
+        : null,
+      voterConcentration: finiteOrNull(details['sim_voter_concentration']),
+      forumActivity: finiteOrNull(details['sim_forum_topics_per_month']),
+      availableMetrics: result.averageReport.available_metrics ?? [],
       ci95: result.confidenceIntervals,
     };
     console.log(`    score=${result.averageReport.overall_score.toFixed(3)}`);
@@ -158,8 +161,8 @@ function appendChangelog(dir: string, version: number, baseline: CalibrationBase
   }
 }
 
-function numOrZero(v: unknown): number {
-  return typeof v === 'number' && isFinite(v) ? v : 0;
+function finiteOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 main().catch((err) => {

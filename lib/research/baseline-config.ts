@@ -7,7 +7,7 @@
  * and a `BASELINE-CHANGE:` line in the commit message.
  */
 
-import { createHash } from 'crypto';
+import { canonicalJson, sha256 } from './campaign-manifest';
 import {
   CALIBRATION_FAST_SEEDS,
   CALIBRATION_FULL_SEEDS,
@@ -120,10 +120,10 @@ export const EXPERIMENT_BASELINE_FINDINGS: Readonly<Record<string, ExperimentFin
     metric: 'mechanism_score_delta',
   },
   'exp-13-cross-dao-governance': {
-    description: 'Cross-DAO governance comparison: scale dominates rule choice',
+    description: 'Range of governance activity across calibrated DAO-rule conditions',
     direction: 'positive',
     magnitudeRange: [0.10, 0.40],
-    metric: 'scale_effect_size',
+    metric: 'governance_activity_range',
   },
   'exp-14-black-swan-resilience': {
     description: 'Black swan reduces participation and approval rate',
@@ -138,16 +138,16 @@ export const EXPERIMENT_BASELINE_FINDINGS: Readonly<Record<string, ExperimentFin
     metric: 'counterfactual_pass_rate_delta',
   },
   'exp-16-rl-activation': {
-    description: 'RL tiers 1–3 progressively improve agent reward',
+    description: 'Full RL stack changes governance activity relative to disabled learning',
     direction: 'positive',
     magnitudeRange: [0.02, 0.20],
-    metric: 'tier3_vs_baseline_reward',
+    metric: 'full_rl_governance_activity_delta',
   },
   'exp-17-gemma4-e4b': {
-    description: 'Gemma 4 E4B with enriched DAO briefing + thinking mode improves governance',
+    description: 'Gemma 4 E4B thinking conditions improve governance activity over non-thinking LLM conditions',
     direction: 'positive',
     magnitudeRange: [0.04, 0.10],
-    metric: 'llm_thinking_score_delta',
+    metric: 'llm_thinking_governance_activity_delta',
   },
 });
 
@@ -158,7 +158,7 @@ export const EXPERIMENT_BASELINE_FINDINGS: Readonly<Record<string, ExperimentFin
  * the validator refuses to compare and exits with code 2.
  */
 export function computeBaselineConfigHash(): string {
-  const payload = JSON.stringify({
+  const payload = {
     daos: BASELINE_DAO_IDS,
     daoSuite: DAO_SUITE_CONFIG,
     config: BASELINE_CALIBRATION_CONFIG,
@@ -167,8 +167,8 @@ export function computeBaselineConfigHash(): string {
     smokeSeeds: CALIBRATION_SMOKE_SEEDS,
     findings: EXPERIMENT_BASELINE_FINDINGS,
     metricThresholdMultiplier: METRIC_THRESHOLD_MULTIPLIER,
-  });
-  return createHash('sha256').update(payload).digest('hex').slice(0, 16);
+  };
+  return sha256(canonicalJson(payload));
 }
 
 /**

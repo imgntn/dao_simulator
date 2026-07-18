@@ -40,6 +40,9 @@
     "experiment": "tsx scripts/run-experiment.ts",
     "exp": "tsx scripts/experiment-manager.ts",
     "validate": "tsx scripts/run-validation.ts",
+    "catalog:experiments": "tsx scripts/generate-experiment-catalog.ts",
+    "catalog:pilots": "tsx scripts/generate-pilot-configs.ts",
+    "catalog:robustness-pilots": "tsx scripts/generate-robustness-pilot-configs.ts",
     "generate-baselines": "tsx scripts/generate-baselines.ts",
     "calibration-loop:fast": "tsx scripts/run-calibration-loop.ts --fast",
     "calibration-loop:full": "tsx scripts/run-calibration-loop.ts --full",
@@ -48,6 +51,12 @@
     "calibration-loop:trend": "tsx scripts/plot-calibration-trends.ts",
     "calibration-loop:generate-baseline": "tsx scripts/generate-calibration-baseline.ts",
     "calibration-loop:accept-baseline": "tsx scripts/accept-calibration-baseline.ts",
+    "campaign:verify": "tsx scripts/verify-campaign.ts",
+    "campaign:run": "tsx scripts/run-research-campaign.ts",
+    "campaign:reanalyze": "tsx scripts/reanalyze-campaign.ts",
+    "claims:audit": "tsx scripts/audit-claims.ts",
+    "publication:generate": "tsx scripts/generate-publication-artifacts.ts",
+    "reproduce": "tsx scripts/reproduce-publication.ts",
     "paper:update": "tsx scripts/paper-update.ts",
     "paper:charts": "tsx scripts/paper-update.ts --charts-only",
     "paper:archive": "tsx scripts/paper-archive.ts",
@@ -73,7 +82,7 @@
     "ioredis": "^5.8.0",
     "next": "^16.2.6",
     "next-auth": "^5.0.0-beta.30",
-    "nodemailer": "^8.0.7",
+    "nodemailer": "^9.0.3",
     "pg": "^8.20.0",
     "postprocessing": "^6.37.8",
     "react": "^19.2.0",
@@ -114,4 +123,3 @@
     "postcss": "8.5.12"
   }
 }
-

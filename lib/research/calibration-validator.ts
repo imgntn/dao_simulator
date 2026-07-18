@@ -11,9 +11,19 @@
  */
 
 import { execSync } from 'child_process';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import yaml from 'yaml';
 import { BacktestRunner, type BacktestResult } from './backtest-runner';
+import { ExperimentRunner } from './experiment-runner';
+import type {
+  ExperimentConfig,
+  ExperimentSummary,
+  MetricsSummary,
+} from './experiment-config';
 import { CalibrationLoader } from '../digital-twins/calibration-loader';
 import { logger } from '../utils/logger';
+import { sha256 } from './campaign-manifest';
 import {
   BASELINE_DAO_IDS,
   DAO_SUITE_CONFIG,
@@ -44,6 +54,8 @@ export interface ValidatorOptions {
   baselineVersion: number;
   /** Optional injection point for tests to inject a stub runner. */
   runner?: BacktestRunner;
+  /** Injection point for replay tests; production executes ExperimentRunner. */
+  experimentExecutor?: (config: ExperimentConfig) => Promise<ExperimentSummary>;
 }
 
 export class CalibrationValidator {
@@ -56,11 +68,11 @@ export class CalibrationValidator {
   }
 
   async run(): Promise<ValidationRun> {
-    const runId = `run-${Date.now()}-${Math.floor(Math.random() * 1e6).toString(36)}`;
     const startedAt = new Date().toISOString();
     const startTime = Date.now();
     const configHash = computeBaselineConfigHash();
     const gitSha = this.detectGitSha();
+    const runId = `run-${startTime}-${sha256(`${configHash}:${gitSha}:${startTime}`).slice(0, 12)}`;
 
     const daoIds = this.resolveDaoIds();
     const perDao: Record<string, DaoValidationResult> = {};
@@ -82,7 +94,7 @@ export class CalibrationValidator {
 
     let perExperiment: Record<string, ExperimentValidationResult> | undefined;
     if (this.options.suite === 'full' || this.options.suite === 'llm') {
-      perExperiment = await this.replayExperiments();
+      perExperiment = await this.replayExperiments(perDao);
     }
 
     const finishedAt = new Date().toISOString();
@@ -132,27 +144,35 @@ export class CalibrationValidator {
     return {
       daoId,
       score: result.averageReport.overall_score,
-      passRate: typeof details['sim_pass_rate'] === 'number' ? details['sim_pass_rate'] : 0,
-      participation: typeof details['sim_participation_rate'] === 'number' ? details['sim_participation_rate'] : 0,
-      proposalFrequency: typeof details['sim_proposals_per_month'] === 'number' ? details['sim_proposals_per_month'] : 0,
-      priceRmse: result.averageReport.metrics.price_trajectory_rmse,
-      voterConcentration: typeof details['sim_voter_concentration'] === 'number' ? details['sim_voter_concentration'] : 0,
-      forumActivity: typeof details['sim_forum_topics_per_month'] === 'number' ? details['sim_forum_topics_per_month'] : 0,
+      passRate: finiteOrNull(details['sim_pass_rate']),
+      participation: finiteOrNull(details['sim_participation_rate']),
+      proposalFrequency: finiteOrNull(details['sim_proposals_per_month']),
+      priceLevelError: result.averageReport.available_metrics?.includes('price_level_error')
+        ? result.averageReport.metrics.price_level_error
+        : null,
+      voterConcentration: finiteOrNull(details['sim_voter_concentration']),
+      forumActivity: finiteOrNull(details['sim_forum_topics_per_month']),
+      availableMetrics: result.averageReport.available_metrics ?? [],
       ci95Lower: ci.ci95Lower,
       ci95Upper: ci.ci95Upper,
+      ci95: result.confidenceIntervals,
       episodes,
       stepsPerEpisode,
     };
   }
 
-  private async replayExperiments(): Promise<Record<string, ExperimentValidationResult>> {
+  private async replayExperiments(
+    perDao: Record<string, DaoValidationResult>
+  ): Promise<Record<string, ExperimentValidationResult>> {
     const out: Record<string, ExperimentValidationResult> = {};
     const includesLlm = this.options.suite === 'llm';
 
     for (const [expId, finding] of Object.entries(EXPERIMENT_BASELINE_FINDINGS)) {
       if (expId === 'exp-17-gemma4-e4b' && !includesLlm) continue;
 
-      const magnitude = await this.measureExperimentMagnitude(expId, finding.metric);
+      const magnitude = expId === 'exp-10-calibration-validation'
+        ? mean(Object.values(perDao).map(result => result.score))
+        : await this.measureExperimentMagnitude(expId, finding.metric);
       out[expId] = {
         experimentId: expId,
         observedMagnitude: magnitude,
@@ -167,23 +187,111 @@ export class CalibrationValidator {
   /**
    * Derive a headline magnitude for a given experiment.
    *
-   * For exp-10 (the calibration-validation experiment itself), the magnitude is
-   * the average per-DAO score from this run — we already computed it. For other
-   * experiments, the headline metric is re-derived from the experiment's
-   * existing summary.json output if present; otherwise we fall back to the
-   * baseline's last observed magnitude (since experiments are too expensive to
-   * re-run on every validation cycle without dedicated full-suite resources).
+   * Full validation always executes the declared experiment configuration.
+   * It never substitutes a stored result or the midpoint of an acceptance
+   * interval, because either would make regression validation circular.
    */
-  private async measureExperimentMagnitude(expId: string, _metric: string): Promise<number> {
-    if (expId === 'exp-10-calibration-validation') {
-      // Re-derive from current run's per-DAO scores.
-      return 0;
+  private async measureExperimentMagnitude(expId: string, metric: string): Promise<number> {
+    const fileByExperiment: Record<string, string> = {
+      'exp-11-advanced-mechanisms': '11-advanced-mechanisms.yaml',
+      'exp-13-cross-dao-governance': '13-cross-dao-governance-comparison.yaml',
+      'exp-14-black-swan-resilience': '14-black-swan-resilience.yaml',
+      'exp-15-counterfactual-expansion': '15-counterfactual-expansion.yaml',
+      'exp-16-rl-activation': '16-rl-activation.yaml',
+      'exp-17-gemma4-e4b': '17-gemma4-e4b.yaml',
+    };
+    const file = fileByExperiment[expId];
+    if (!file) {
+      throw new Error(`No executable replay specification for ${expId}`);
+    }
+    const config = yaml.parse(
+      readFileSync(resolve(process.cwd(), 'experiments', 'paper', file), 'utf8')
+    ) as ExperimentConfig;
+    const summary = this.options.experimentExecutor
+      ? await this.options.experimentExecutor(config)
+      : await new ExperimentRunner(config).run();
+    if (summary.failedRuns > 0 || summary.successfulRuns !== summary.totalRuns) {
+      throw new Error(
+        `${expId} replay was incomplete: ${summary.successfulRuns}/${summary.totalRuns}`
+      );
     }
 
-    const baseline = EXPERIMENT_BASELINE_FINDINGS[expId];
-    if (!baseline) return 0;
-    return baseline.magnitudeRange[0]
-      + (baseline.magnitudeRange[1] - baseline.magnitudeRange[0]) / 2;
+    const magnitude = this.evaluateHeadlineMagnitude(
+      expId,
+      metric,
+      summary.metricsSummary
+    );
+    if (!Number.isFinite(magnitude)) {
+      throw new Error(`${expId} produced a non-finite headline magnitude`);
+    }
+    return magnitude;
+  }
+
+  private evaluateHeadlineMagnitude(
+    expId: string,
+    _metric: string,
+    summaries: MetricsSummary[]
+  ): number {
+    const metricNameByExperiment: Record<string, string> = {
+      'exp-11-advanced-mechanisms': 'Governance Activity Index',
+      'exp-13-cross-dao-governance': 'Governance Activity Index',
+      'exp-14-black-swan-resilience': 'Voter Participation Rate',
+      'exp-15-counterfactual-expansion': 'Proposal Pass Rate',
+      'exp-16-rl-activation': 'Governance Activity Index',
+      'exp-17-gemma4-e4b': 'Governance Activity Index',
+    };
+    const metricName = metricNameByExperiment[expId];
+    const values = summaries.map(summary => {
+      const metric = summary.metrics.find(candidate => candidate.name === metricName);
+      if (!metric) {
+        throw new Error(`${expId} is missing required replay metric "${metricName}"`);
+      }
+      return metric.mean;
+    });
+    if (values.length < 2) {
+      throw new Error(`${expId} requires at least two replay conditions`);
+    }
+    const mean = (items: number[]) =>
+      items.reduce((sum, value) => sum + value, 0) / items.length;
+
+    if (expId === 'exp-13-cross-dao-governance') {
+      return Math.max(...values) - Math.min(...values);
+    }
+    if (expId === 'exp-14-black-swan-resilience') {
+      const baseline: number[] = [];
+      const shocked: number[] = [];
+      summaries.forEach((summary, index) => {
+        const label = String(summary.sweepValue);
+        (label.includes('black_swan_frequency=0') ? baseline : shocked)
+          .push(values[index]);
+      });
+      if (baseline.length === 0 || shocked.length === 0) {
+        // Grid labels are implementation details; stable ordering keeps the
+        // first governance-rule block as the zero-frequency reference.
+        const blockSize = Math.max(1, Math.floor(values.length / 4));
+        return mean(values.slice(blockSize)) - mean(values.slice(0, blockSize));
+      }
+      return mean(shocked) - mean(baseline);
+    }
+    if (expId === 'exp-15-counterfactual-expansion') {
+      const baseline: number[] = [];
+      const counterfactual: number[] = [];
+      summaries.forEach((summary, index) => {
+        const label = String(summary.sweepValue);
+        (label.includes('governance_rule=majority') ? baseline : counterfactual)
+          .push(values[index]);
+      });
+      if (baseline.length > 0 && counterfactual.length > 0) {
+        return mean(counterfactual) - mean(baseline);
+      }
+    }
+    if (expId === 'exp-17-gemma4-e4b' && values.length >= 5) {
+      return mean(values.slice(3, 5)) - mean(values.slice(1, 3));
+    }
+    if (expId === 'exp-11-advanced-mechanisms') {
+      return mean(values.slice(1)) - values[0];
+    }
+    return values.at(-1)! - values[0];
   }
 
   private classifyDirection(magnitude: number): 'positive' | 'negative' | 'neutral' {
@@ -199,6 +307,17 @@ export class CalibrationValidator {
       return 'unknown';
     }
   }
+}
+
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function mean(values: number[]): number {
+  if (values.length === 0) {
+    throw new Error('Cannot derive calibration magnitude from zero DAO results');
+  }
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 /**
