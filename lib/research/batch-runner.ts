@@ -125,6 +125,26 @@ async function replaceCheckpointFile(
   }
 }
 
+async function removeCheckpointFile(checkpointPath: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await fs.promises.unlink(checkpointPath);
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      const delayMs = CHECKPOINT_REPLACE_RETRY_DELAYS_MS[attempt];
+      if (!isTransientCheckpointReplaceError(error) || delayMs === undefined) {
+        const detail = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `Checkpoint cleanup failed after ${attempt + 1} remove attempts: ${detail}`,
+          { cause: error }
+        );
+      }
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
 // =============================================================================
 // BATCH RUNNER CLASS
 // =============================================================================
@@ -580,9 +600,7 @@ export class BatchRunner {
    */
   private async deleteCheckpoint(): Promise<void> {
     const checkpointPath = this.getCheckpointPath();
-    if (fs.existsSync(checkpointPath)) {
-      await fs.promises.unlink(checkpointPath);
-    }
+    await removeCheckpointFile(checkpointPath);
   }
 
   /**

@@ -231,4 +231,84 @@ describe('experiment execution equivalence', () => {
     },
     30_000
   );
+
+  it(
+    'retries transient Windows checkpoint cleanup after all runs succeed',
+    async () => {
+      const config = makeConfig(2);
+      config.sweep = {
+        parameter: 'simulation.voting_activity',
+        values: [0.1],
+      };
+      config.execution.runsPerConfig = 1;
+      const checkpointDir = await fs.mkdtemp(join(tmpdir(), 'dao-sim-cleanup-retry-'));
+      const originalUnlink = fs.unlink.bind(fs);
+      const transientError = Object.assign(
+        new Error('resource busy during cleanup'),
+        { code: 'EBUSY' }
+      );
+      let injected = false;
+      const unlink = vi.spyOn(fs, 'unlink').mockImplementation(async path => {
+        if (!injected && String(path).endsWith('.checkpoint.json')) {
+          injected = true;
+          throw transientError;
+        }
+        return originalUnlink(path);
+      });
+
+      try {
+        const result = await new BatchRunner(config, {
+          concurrency: 2,
+          checkpointDir,
+          checkpointInterval: 1,
+        }).run();
+
+        expect(result.failedRunIds).toEqual([]);
+        expect(result.results).toHaveLength(1);
+        expect(injected).toBe(true);
+        expect(unlink).toHaveBeenCalled();
+        await expect(
+          fs.stat(join(checkpointDir, 'Execution-Equivalence.checkpoint.json'))
+        ).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally {
+        await fs.rm(checkpointDir, { recursive: true, force: true });
+      }
+    },
+    30_000
+  );
+
+  it(
+    'escalates a persistently locked checkpoint cleanup as infrastructure failure',
+    async () => {
+      const config = makeConfig(2);
+      config.sweep = {
+        parameter: 'simulation.voting_activity',
+        values: [0.1],
+      };
+      config.execution.runsPerConfig = 1;
+      const checkpointDir = await fs.mkdtemp(join(tmpdir(), 'dao-sim-cleanup-fatal-'));
+      const originalUnlink = fs.unlink.bind(fs);
+      const persistentError = Object.assign(
+        new Error('resource busy during cleanup'),
+        { code: 'EBUSY' }
+      );
+      vi.spyOn(fs, 'unlink').mockImplementation(async path => {
+        if (String(path).endsWith('.checkpoint.json')) throw persistentError;
+        return originalUnlink(path);
+      });
+
+      try {
+        await expect(
+          new BatchRunner(config, {
+            concurrency: 2,
+            checkpointDir,
+            checkpointInterval: 1,
+          }).run()
+        ).rejects.toThrow('Checkpoint cleanup failed after 8 remove attempts');
+      } finally {
+        await fs.rm(checkpointDir, { recursive: true, force: true });
+      }
+    },
+    30_000
+  );
 });
