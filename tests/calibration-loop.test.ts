@@ -15,7 +15,10 @@ import { describe, it, expect } from 'vitest';
 import { writeFileSync, mkdtempSync, readFileSync } from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { CalibrationValidator } from '../lib/research/calibration-validator';
+import {
+  CalibrationValidator,
+  assertReplayMetricConfig,
+} from '../lib/research/calibration-validator';
 import type { ExperimentSummary } from '../lib/research/experiment-config';
 import { ValidationDiffer } from '../lib/research/validation-differ';
 import { FindingChecker } from '../lib/research/finding-checker';
@@ -118,6 +121,22 @@ function makeStubRunner(scoreOverride: (daoId: string) => number): BacktestRunne
 }
 
 describe('calibration validation loop — self-test', () => {
+  it('fails before an expensive replay when the registered metric is absent or misbound', () => {
+    const config = {
+      name: 'fixture',
+      metrics: [],
+    } as unknown as Parameters<typeof assertReplayMetricConfig>[1];
+    expect(() => assertReplayMetricConfig('exp-11-advanced-mechanisms', config))
+      .toThrow(/must declare "Governance Activity Index"/);
+    config.metrics.push({
+      name: 'Governance Activity Index',
+      type: 'builtin',
+      builtin: 'proposal_pass_rate',
+    });
+    expect(() => assertReplayMetricConfig('exp-11-advanced-mechanisms', config))
+      .toThrow(/governance_activity_index/);
+  });
+
   it('executes full-suite experiments instead of substituting acceptance-range midpoints', async () => {
     const executed: string[] = [];
     const validator = new CalibrationValidator({

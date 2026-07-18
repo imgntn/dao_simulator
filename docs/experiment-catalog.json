@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.1.0",
-  "generatedAt": "2026-07-18T02:21:11.976Z",
+  "generatedAt": "2026-07-18T03:53:38.894Z",
   "sourceRoot": "C:\\Users\\James Pollack\\Desktop\\imgntn_repos\\dao_simulator_private",
   "experimentCount": 22,
   "confirmatoryCount": 4,
@@ -3523,7 +3523,7 @@
       "idSource": "filename",
       "name": "Advanced Voting Mechanisms",
       "configPath": "experiments/paper/11-advanced-mechanisms.yaml",
-      "configSha256": "38c0156bb902483eba4ee8c31567087ff995ea0f80024e8c3b59e552cdc32dea",
+      "configSha256": "424cd44fe555a75f6936eabd23ea7d6f48a6e0090a7964d41459e8a36a99c89c",
       "outputDirectory": "results/paper/11-advanced-mechanisms",
       "classification": "legacy",
       "publicationRole": "legacy-archived",
@@ -3746,6 +3746,12 @@
           "label": "Treasury Volatility",
           "definitionVersion": "1.0.0",
           "unit": "proportion"
+        },
+        {
+          "id": "governance_activity_index",
+          "label": "Governance Activity Index",
+          "definitionVersion": "2.0.0",
+          "unit": "turnout-weighted terminal proposals per 100 simulation steps"
         }
       ]
     },

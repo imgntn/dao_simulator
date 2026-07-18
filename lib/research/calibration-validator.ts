@@ -17,6 +17,7 @@ import yaml from 'yaml';
 import { BacktestRunner, type BacktestResult } from './backtest-runner';
 import { ExperimentRunner } from './experiment-runner';
 import type {
+  BuiltinMetricType,
   ExperimentConfig,
   ExperimentSummary,
   MetricsSummary,
@@ -58,6 +59,60 @@ export interface ValidatorOptions {
   experimentExecutor?: (config: ExperimentConfig) => Promise<ExperimentSummary>;
 }
 
+const REQUIRED_REPLAY_METRICS: Readonly<Record<string, {
+  name: string;
+  builtin: BuiltinMetricType;
+}>> = Object.freeze({
+  'exp-11-advanced-mechanisms': {
+    name: 'Governance Activity Index',
+    builtin: 'governance_activity_index',
+  },
+  'exp-13-cross-dao-governance': {
+    name: 'Governance Activity Index',
+    builtin: 'governance_activity_index',
+  },
+  'exp-14-black-swan-resilience': {
+    name: 'Voter Participation Rate',
+    builtin: 'voter_participation_rate',
+  },
+  'exp-15-counterfactual-expansion': {
+    name: 'Proposal Pass Rate',
+    builtin: 'proposal_pass_rate',
+  },
+  'exp-16-rl-activation': {
+    name: 'Governance Activity Index',
+    builtin: 'governance_activity_index',
+  },
+  'exp-17-gemma4-e4b': {
+    name: 'Governance Activity Index',
+    builtin: 'governance_activity_index',
+  },
+});
+
+const REPLAY_CONFIG_FILES: Readonly<Record<string, string>> = Object.freeze({
+  'exp-11-advanced-mechanisms': '11-advanced-mechanisms.yaml',
+  'exp-13-cross-dao-governance': '13-cross-dao-governance-comparison.yaml',
+  'exp-14-black-swan-resilience': '14-black-swan-resilience.yaml',
+  'exp-15-counterfactual-expansion': '15-counterfactual-expansion.yaml',
+  'exp-16-rl-activation': '16-rl-activation.yaml',
+  'exp-17-gemma4-e4b': '17-gemma4-e4b.yaml',
+});
+
+export function assertReplayMetricConfig(
+  experimentId: string,
+  config: ExperimentConfig,
+): void {
+  const required = REQUIRED_REPLAY_METRICS[experimentId];
+  if (!required) throw new Error(`No required replay metric is registered for ${experimentId}`);
+  const metric = config.metrics.find(candidate => candidate.name === required.name);
+  if (!metric || metric.type !== 'builtin' || metric.builtin !== required.builtin) {
+    throw new Error(
+      `${experimentId} replay config must declare "${required.name}" as builtin `
+      + `"${required.builtin}"`
+    );
+  }
+}
+
 export class CalibrationValidator {
   private readonly options: ValidatorOptions;
   private readonly runner: BacktestRunner;
@@ -80,6 +135,9 @@ export class CalibrationValidator {
     logger.info(
       `CalibrationValidator: starting suite=${this.options.suite} daos=${daoIds.length} configHash=${configHash} gitSha=${gitSha.slice(0, 8)}`,
     );
+    if (this.options.suite === 'full' || this.options.suite === 'llm') {
+      this.preflightExperimentReplays(this.options.suite === 'llm');
+    }
 
     for (const daoId of daoIds) {
       try {
@@ -184,6 +242,19 @@ export class CalibrationValidator {
     return out;
   }
 
+  private preflightExperimentReplays(includesLlm: boolean): void {
+    for (const experimentId of Object.keys(EXPERIMENT_BASELINE_FINDINGS)) {
+      if (experimentId === 'exp-10-calibration-validation') continue;
+      if (experimentId === 'exp-17-gemma4-e4b' && !includesLlm) continue;
+      const file = REPLAY_CONFIG_FILES[experimentId];
+      if (!file) throw new Error(`No executable replay specification for ${experimentId}`);
+      const config = yaml.parse(
+        readFileSync(resolve(process.cwd(), 'experiments', 'paper', file), 'utf8')
+      ) as ExperimentConfig;
+      assertReplayMetricConfig(experimentId, config);
+    }
+  }
+
   /**
    * Derive a headline magnitude for a given experiment.
    *
@@ -192,21 +263,14 @@ export class CalibrationValidator {
    * interval, because either would make regression validation circular.
    */
   private async measureExperimentMagnitude(expId: string, metric: string): Promise<number> {
-    const fileByExperiment: Record<string, string> = {
-      'exp-11-advanced-mechanisms': '11-advanced-mechanisms.yaml',
-      'exp-13-cross-dao-governance': '13-cross-dao-governance-comparison.yaml',
-      'exp-14-black-swan-resilience': '14-black-swan-resilience.yaml',
-      'exp-15-counterfactual-expansion': '15-counterfactual-expansion.yaml',
-      'exp-16-rl-activation': '16-rl-activation.yaml',
-      'exp-17-gemma4-e4b': '17-gemma4-e4b.yaml',
-    };
-    const file = fileByExperiment[expId];
+    const file = REPLAY_CONFIG_FILES[expId];
     if (!file) {
       throw new Error(`No executable replay specification for ${expId}`);
     }
     const config = yaml.parse(
       readFileSync(resolve(process.cwd(), 'experiments', 'paper', file), 'utf8')
     ) as ExperimentConfig;
+    assertReplayMetricConfig(expId, config);
     const summary = this.options.experimentExecutor
       ? await this.options.experimentExecutor(config)
       : await new ExperimentRunner(config).run();
@@ -232,15 +296,8 @@ export class CalibrationValidator {
     _metric: string,
     summaries: MetricsSummary[]
   ): number {
-    const metricNameByExperiment: Record<string, string> = {
-      'exp-11-advanced-mechanisms': 'Governance Activity Index',
-      'exp-13-cross-dao-governance': 'Governance Activity Index',
-      'exp-14-black-swan-resilience': 'Voter Participation Rate',
-      'exp-15-counterfactual-expansion': 'Proposal Pass Rate',
-      'exp-16-rl-activation': 'Governance Activity Index',
-      'exp-17-gemma4-e4b': 'Governance Activity Index',
-    };
-    const metricName = metricNameByExperiment[expId];
+    const metricName = REQUIRED_REPLAY_METRICS[expId]?.name;
+    if (!metricName) throw new Error(`No required replay metric is registered for ${expId}`);
     const values = summaries.map(summary => {
       const metric = summary.metrics.find(candidate => candidate.name === metricName);
       if (!metric) {
