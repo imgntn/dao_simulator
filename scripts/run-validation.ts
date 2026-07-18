@@ -62,6 +62,11 @@ function runExperiment(configPath: string): boolean {
   console.log('='.repeat(60));
 
   const outputDir = path.join(RESULTS_DIR, experimentOutputName(configPath));
+  const checkpointDir = path.join(
+    RESULTS_DIR,
+    '.checkpoints',
+    experimentOutputName(configPath),
+  );
   const tsxCli = path.join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const execution = spawnSync(
     process.execPath,
@@ -71,6 +76,8 @@ function runExperiment(configPath: string): boolean {
       configPath,
       '--output',
       outputDir,
+      '--checkpoint-dir',
+      checkpointDir,
     ],
     {
       stdio: 'inherit',
