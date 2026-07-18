@@ -2,11 +2,16 @@
 
 import {
   buildExperimentCatalog,
+  discoverExperimentConfigs,
   writeExperimentCatalog,
 } from '../lib/research/experiment-catalog';
 
 const rootDir = process.cwd();
-const catalog = buildExperimentCatalog(rootDir);
+const configPaths = [
+  ...discoverExperimentConfigs(rootDir, 'experiments/paper'),
+  ...discoverExperimentConfigs(rootDir, 'experiments/robustness-final'),
+];
+const catalog = buildExperimentCatalog(rootDir, configPaths);
 writeExperimentCatalog(rootDir, catalog);
 console.log(
   `Wrote ${catalog.experimentCount} experiments and `

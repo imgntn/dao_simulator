@@ -1,6 +1,7 @@
 #!/usr/bin/env npx tsx
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import yaml from 'yaml';
 import type {
   BuiltinMetricType,
@@ -10,8 +11,9 @@ import type {
 import { validateExperimentConfig } from '../lib/research/experiment-config-validator';
 
 const ROOT = process.cwd();
-const OUTPUT_DIR = path.join(ROOT, 'experiments', 'robustness-pilot');
-const FIXED_SEEDS = [920003, 920021, 920039, 920051, 920071, 920083, 920099, 920111];
+const PILOT_SEEDS = [920003, 920021, 920039, 920051, 920071, 920083, 920099, 920111];
+const FINAL_SEEDS = Array.from({ length: 100 }, (_, index) => 930001 + (index * 37));
+export type RobustnessProfile = 'pilot' | 'final';
 
 const METRICS: ExperimentConfig['metrics'] = [
   metric('proposal_completion_rate', 'Proposal Completion Rate'),
@@ -89,6 +91,7 @@ function baseConfig(): ExperimentConfig['baseConfig'] {
 }
 
 function research(
+  profile: RobustnessProfile,
   question: string,
   hypothesis: string,
   primaryOutcome: BuiltinMetricType,
@@ -98,7 +101,7 @@ function research(
 ): ResearchDesignMetadata {
   return {
     classification: 'exploratory',
-    publicationRole: 'pilot-development',
+    publicationRole: profile === 'pilot' ? 'pilot-development' : 'supporting-exploratory',
     researchQuestionIds: [question],
     hypothesis,
     primaryOutcome,
@@ -112,11 +115,12 @@ function research(
     },
     analysisFamily: 'publication-robustness',
     experimentalUnit: 'One seeded DAO simulation replicate under one robustness condition.',
-    estimatedRuntimeMinutes: 30,
+    estimatedRuntimeMinutes: profile === 'pilot' ? 30 : 240,
   };
 }
 
 function common(
+  profile: RobustnessProfile,
   id: string,
   name: string,
   description: string,
@@ -124,25 +128,25 @@ function common(
   sweep: NonNullable<ExperimentConfig['sweep']>,
 ): ExperimentConfig {
   return {
-    id,
+    id: `${id}-${profile}`,
     name,
     description,
     version: '1.0.0',
     author: 'DAO Simulator Research Framework',
-    tags: ['publication', 'robustness', 'paired-pilot'],
+    tags: ['publication', 'robustness', `paired-${profile}`],
     research: researchMetadata,
     baseConfig: baseConfig(),
     sweep,
     execution: {
-      runsPerConfig: FIXED_SEEDS.length,
+      runsPerConfig: profile === 'pilot' ? PILOT_SEEDS.length : FINAL_SEEDS.length,
       stepsPerRun: 1000,
       seedStrategy: 'fixed',
-      fixedSeeds: [...FIXED_SEEDS],
+      fixedSeeds: [...(profile === 'pilot' ? PILOT_SEEDS : FINAL_SEEDS)],
       workers: 4,
     },
     metrics: METRICS.map((entry) => ({ ...entry })),
     output: {
-      directory: `results/robustness-pilot/${id}`,
+      directory: `results/robustness-${profile}/${id}-${profile}`,
       formats: ['json', 'csv'],
       includeRawRuns: true,
       includeManifest: true,
@@ -152,12 +156,17 @@ function common(
   };
 }
 
-function buildConfigs(): Array<{ file: string; config: ExperimentConfig }> {
+export function buildRobustnessConfigs(
+  profile: RobustnessProfile,
+): Array<{ file: string; config: ExperimentConfig }> {
+  const studyLabel = profile === 'pilot' ? 'Pilot' : 'Publication Study';
   const horizon = common(
-    'robustness-horizon-pilot',
-    'Research Horizon Sensitivity — Paired Pilot',
+    profile,
+    'robustness-horizon',
+    `Research Horizon Sensitivity - Paired ${studyLabel}`,
     'Tests whether core governance estimates are stable across short, medium, and long horizons.',
     research(
+      profile,
       'ROBUSTNESS-HORIZON',
       'Core governance estimates remain directionally and practically stable from 500 to 2,000 hourly steps.',
       'proposal_completion_rate',
@@ -169,10 +178,12 @@ function buildConfigs(): Array<{ file: string; config: ExperimentConfig }> {
   );
 
   const yieldSensitivity = common(
-    'robustness-yield-pilot',
-    'Treasury Yield Sensitivity — Paired Pilot',
+    profile,
+    'robustness-yield',
+    `Treasury Yield Sensitivity - Paired ${studyLabel}`,
     'Separates governance findings from assumptions about passive protocol yield.',
     research(
+      profile,
       'ROBUSTNESS-YIELD',
       'Core governance findings are not materially changed by plausible annual protocol yields.',
       'treasury_growth_rate',
@@ -184,10 +195,12 @@ function buildConfigs(): Array<{ file: string; config: ExperimentConfig }> {
   );
 
   const learning = common(
-    'robustness-learning-ablation-pilot',
-    'Learning-Agent Ablation — Paired Pilot',
+    profile,
+    'robustness-learning-ablation',
+    `Learning-Agent Ablation - Paired ${studyLabel}`,
     'Compares fixed heuristics with within-replicate tabular learning over four episodes.',
     research(
+      profile,
       'ROBUSTNESS-LEARNING',
       'Within-replicate learning changes governance activity without creating conservation errors.',
       'governance_activity_index',
@@ -200,10 +213,12 @@ function buildConfigs(): Array<{ file: string; config: ExperimentConfig }> {
   learning.execution.learningEpisodesPerRun = 4;
 
   const forum = common(
-    'robustness-forum-ablation-pilot',
-    'Forum-Layer Ablation — Paired Pilot',
+    profile,
+    'robustness-forum-ablation',
+    `Forum-Layer Ablation - Paired ${studyLabel}`,
     'Measures whether simulated deliberation materially changes the core governance estimands.',
     research(
+      profile,
       'ROBUSTNESS-FORUM',
       'Enabling the forum layer changes participation and proposal completion by less than the declared practical threshold.',
       'voter_participation_rate',
@@ -215,10 +230,12 @@ function buildConfigs(): Array<{ file: string; config: ExperimentConfig }> {
   );
 
   const delegation = common(
-    'robustness-delegation-depth-pilot',
-    'Delegation-Depth Sensitivity — Paired Pilot',
+    profile,
+    'robustness-delegation-depth',
+    `Delegation-Depth Sensitivity - Paired ${studyLabel}`,
     'Stress-tests shallow, bounded, and unlimited delegation resolution in a delegation-specialist population.',
     research(
+      profile,
       'ROBUSTNESS-DELEGATION',
       'Delegation resolution depth changes whale vote-weight influence more than it changes proposal completion.',
       'whale_influence',
@@ -250,16 +267,29 @@ function atomicWrite(filePath: string, contents: string): void {
 }
 
 function main(): void {
-  for (const { file, config } of buildConfigs()) {
-    validateExperimentConfig(config);
-    const target = path.join(OUTPUT_DIR, file);
-    atomicWrite(
-      target,
-      '# Generated by scripts/generate-robustness-pilot-configs.ts; regenerate with npm run catalog:robustness-pilots.\n'
-        + yaml.stringify(config, { lineWidth: 0 }),
-    );
-    console.log(path.relative(ROOT, target).replace(/\\/g, '/'));
+  const profileIndex = process.argv.indexOf('--profile');
+  const requested = profileIndex >= 0 ? process.argv[profileIndex + 1] : 'all';
+  if (!requested || !['pilot', 'final', 'all'].includes(requested)) {
+    throw new Error('--profile must be pilot, final, or all');
+  }
+  const profiles: RobustnessProfile[] = requested === 'all'
+    ? ['pilot', 'final']
+    : [requested as RobustnessProfile];
+  for (const profile of profiles) {
+    const outputDir = path.join(ROOT, 'experiments', `robustness-${profile}`);
+    for (const { file, config } of buildRobustnessConfigs(profile)) {
+      validateExperimentConfig(config);
+      const target = path.join(outputDir, file);
+      atomicWrite(
+        target,
+        '# Generated by scripts/generate-robustness-configs.ts; regenerate with npm run catalog:robustness.\n'
+          + yaml.stringify(config, { lineWidth: 0 }),
+      );
+      console.log(path.relative(ROOT, target).replace(/\\/g, '/'));
+    }
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

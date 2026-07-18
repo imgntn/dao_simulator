@@ -1,19 +1,19 @@
 {
   "schemaVersion": "1.1.0",
-  "generatedAt": "2026-07-18T03:53:38.894Z",
-  "sourceRoot": "C:\\Users\\James Pollack\\Desktop\\imgntn_repos\\dao_simulator_private",
-  "experimentCount": 22,
+  "generatedAt": "2026-07-18T09:51:54.301Z",
+  "sourceRoot": ".",
+  "experimentCount": 27,
   "confirmatoryCount": 4,
-  "exploratoryCount": 1,
+  "exploratoryCount": 6,
   "publicationRoleCounts": {
     "core-confirmatory": 4,
-    "supporting-exploratory": 1,
+    "supporting-exploratory": 6,
     "pilot-development": 0,
     "validation": 0,
     "llm-secondary": 0,
     "legacy-archived": 17
   },
-  "expectedRunCount": 22860,
+  "expectedRunCount": 24160,
   "entries": [
     {
       "id": "00-academic-baseline",
@@ -5123,6 +5123,1295 @@
           "label": "LLM Avg Latency",
           "definitionVersion": "1.0.0",
           "unit": "milliseconds"
+        }
+      ]
+    },
+    {
+      "id": "robustness-horizon-final",
+      "idSource": "declared",
+      "name": "Research Horizon Sensitivity - Paired Publication Study",
+      "configPath": "experiments/robustness-final/01-horizon-sensitivity.yaml",
+      "configSha256": "e116450d29a112dbd629bc9b38b8e7fcf87f017bb489c5ebbc7be8e6d5f9c9f1",
+      "outputDirectory": "results/robustness-final/robustness-horizon-final",
+      "classification": "exploratory",
+      "publicationRole": "supporting-exploratory",
+      "purpose": "Tests whether core governance estimates are stable across short, medium, and long horizons.",
+      "researchQuestionIds": [
+        "ROBUSTNESS-HORIZON"
+      ],
+      "hypothesis": "Core governance estimates remain directionally and practically stable from 500 to 2,000 hourly steps.",
+      "primaryOutcome": "proposal_completion_rate",
+      "secondaryOutcomes": [
+        "quorum_reach_rate",
+        "voter_participation_rate",
+        "proposal_abandonment_rate"
+      ],
+      "smallestEffectOfInterest": {
+        "value": 0.05,
+        "unit": "absolute proportion",
+        "rationale": "A change of this magnitude would alter interpretation of the core findings."
+      },
+      "analysisFamily": "publication-robustness",
+      "experimentalUnit": "One seeded DAO simulation replicate under one robustness condition.",
+      "conditionCount": 3,
+      "conditionLabels": [
+        "500",
+        "1000",
+        "2000"
+      ],
+      "replicatesPerCondition": 100,
+      "expectedRuns": 300,
+      "seedStrategy": "fixed",
+      "replicateSeeds": [
+        930001,
+        930038,
+        930075,
+        930112,
+        930149,
+        930186,
+        930223,
+        930260,
+        930297,
+        930334,
+        930371,
+        930408,
+        930445,
+        930482,
+        930519,
+        930556,
+        930593,
+        930630,
+        930667,
+        930704,
+        930741,
+        930778,
+        930815,
+        930852,
+        930889,
+        930926,
+        930963,
+        931000,
+        931037,
+        931074,
+        931111,
+        931148,
+        931185,
+        931222,
+        931259,
+        931296,
+        931333,
+        931370,
+        931407,
+        931444,
+        931481,
+        931518,
+        931555,
+        931592,
+        931629,
+        931666,
+        931703,
+        931740,
+        931777,
+        931814,
+        931851,
+        931888,
+        931925,
+        931962,
+        931999,
+        932036,
+        932073,
+        932110,
+        932147,
+        932184,
+        932221,
+        932258,
+        932295,
+        932332,
+        932369,
+        932406,
+        932443,
+        932480,
+        932517,
+        932554,
+        932591,
+        932628,
+        932665,
+        932702,
+        932739,
+        932776,
+        932813,
+        932850,
+        932887,
+        932924,
+        932961,
+        932998,
+        933035,
+        933072,
+        933109,
+        933146,
+        933183,
+        933220,
+        933257,
+        933294,
+        933331,
+        933368,
+        933405,
+        933442,
+        933479,
+        933516,
+        933553,
+        933590,
+        933627,
+        933664
+      ],
+      "stepsPerRun": 1000,
+      "workerCount": 4,
+      "estimatedRuntimeMinutes": 240,
+      "outcomes": [
+        {
+          "id": "proposal_completion_rate",
+          "label": "Proposal Completion Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "quorum_reach_rate",
+          "label": "Quorum Reach Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_participation_rate",
+          "label": "Voter Participation Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "proposal_abandonment_rate",
+          "label": "Proposal Abandonment Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "governance_activity_index",
+          "label": "Governance Activity Index",
+          "definitionVersion": "2.0.0",
+          "unit": "turnout-weighted terminal proposals per 100 simulation steps"
+        },
+        {
+          "id": "delegate_concentration",
+          "label": "Delegate Concentration",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "whale_influence",
+          "label": "Whale Influence",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_concentration_gini",
+          "label": "Voter Concentration Gini",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_growth_rate",
+          "label": "Treasury Growth Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_volatility",
+          "label": "Treasury Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "final_token_price",
+          "label": "Final Token Price",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "token_price_volatility",
+          "label": "Token Price Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "token_conservation_error",
+          "label": "Token Conservation Error",
+          "definitionVersion": "2.0.0",
+          "unit": "tokens"
+        },
+        {
+          "id": "total_proposals",
+          "label": "Total Proposals",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_agent_count",
+          "label": "Learning Agent Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_q_table_size_mean",
+          "label": "Mean Learning Q-Table Size",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_episode_count_mean",
+          "label": "Mean Learning Episode Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_exploration_rate_mean",
+          "label": "Mean Learning Exploration Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "probability"
+        },
+        {
+          "id": "learning_total_reward_mean",
+          "label": "Mean Learning Total Reward",
+          "definitionVersion": "2.0.0",
+          "unit": "reward units per learning agent"
+        }
+      ]
+    },
+    {
+      "id": "robustness-yield-final",
+      "idSource": "declared",
+      "name": "Treasury Yield Sensitivity - Paired Publication Study",
+      "configPath": "experiments/robustness-final/02-yield-sensitivity.yaml",
+      "configSha256": "88ea9f7d20808149dd2e44ba009ccda62f35932077d78c6caa1d0aba86fa4025",
+      "outputDirectory": "results/robustness-final/robustness-yield-final",
+      "classification": "exploratory",
+      "publicationRole": "supporting-exploratory",
+      "purpose": "Separates governance findings from assumptions about passive protocol yield.",
+      "researchQuestionIds": [
+        "ROBUSTNESS-YIELD"
+      ],
+      "hypothesis": "Core governance findings are not materially changed by plausible annual protocol yields.",
+      "primaryOutcome": "treasury_growth_rate",
+      "secondaryOutcomes": [
+        "treasury_volatility",
+        "proposal_completion_rate",
+        "voter_participation_rate"
+      ],
+      "smallestEffectOfInterest": {
+        "value": 0.05,
+        "unit": "relative treasury growth",
+        "rationale": "A change of this magnitude would alter interpretation of the core findings."
+      },
+      "analysisFamily": "publication-robustness",
+      "experimentalUnit": "One seeded DAO simulation replicate under one robustness condition.",
+      "conditionCount": 3,
+      "conditionLabels": [
+        "0",
+        "0.02",
+        "0.05"
+      ],
+      "replicatesPerCondition": 100,
+      "expectedRuns": 300,
+      "seedStrategy": "fixed",
+      "replicateSeeds": [
+        930001,
+        930038,
+        930075,
+        930112,
+        930149,
+        930186,
+        930223,
+        930260,
+        930297,
+        930334,
+        930371,
+        930408,
+        930445,
+        930482,
+        930519,
+        930556,
+        930593,
+        930630,
+        930667,
+        930704,
+        930741,
+        930778,
+        930815,
+        930852,
+        930889,
+        930926,
+        930963,
+        931000,
+        931037,
+        931074,
+        931111,
+        931148,
+        931185,
+        931222,
+        931259,
+        931296,
+        931333,
+        931370,
+        931407,
+        931444,
+        931481,
+        931518,
+        931555,
+        931592,
+        931629,
+        931666,
+        931703,
+        931740,
+        931777,
+        931814,
+        931851,
+        931888,
+        931925,
+        931962,
+        931999,
+        932036,
+        932073,
+        932110,
+        932147,
+        932184,
+        932221,
+        932258,
+        932295,
+        932332,
+        932369,
+        932406,
+        932443,
+        932480,
+        932517,
+        932554,
+        932591,
+        932628,
+        932665,
+        932702,
+        932739,
+        932776,
+        932813,
+        932850,
+        932887,
+        932924,
+        932961,
+        932998,
+        933035,
+        933072,
+        933109,
+        933146,
+        933183,
+        933220,
+        933257,
+        933294,
+        933331,
+        933368,
+        933405,
+        933442,
+        933479,
+        933516,
+        933553,
+        933590,
+        933627,
+        933664
+      ],
+      "stepsPerRun": 1000,
+      "workerCount": 4,
+      "estimatedRuntimeMinutes": 240,
+      "outcomes": [
+        {
+          "id": "proposal_completion_rate",
+          "label": "Proposal Completion Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "quorum_reach_rate",
+          "label": "Quorum Reach Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_participation_rate",
+          "label": "Voter Participation Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "proposal_abandonment_rate",
+          "label": "Proposal Abandonment Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "governance_activity_index",
+          "label": "Governance Activity Index",
+          "definitionVersion": "2.0.0",
+          "unit": "turnout-weighted terminal proposals per 100 simulation steps"
+        },
+        {
+          "id": "delegate_concentration",
+          "label": "Delegate Concentration",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "whale_influence",
+          "label": "Whale Influence",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_concentration_gini",
+          "label": "Voter Concentration Gini",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_growth_rate",
+          "label": "Treasury Growth Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_volatility",
+          "label": "Treasury Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "final_token_price",
+          "label": "Final Token Price",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "token_price_volatility",
+          "label": "Token Price Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "token_conservation_error",
+          "label": "Token Conservation Error",
+          "definitionVersion": "2.0.0",
+          "unit": "tokens"
+        },
+        {
+          "id": "total_proposals",
+          "label": "Total Proposals",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_agent_count",
+          "label": "Learning Agent Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_q_table_size_mean",
+          "label": "Mean Learning Q-Table Size",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_episode_count_mean",
+          "label": "Mean Learning Episode Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_exploration_rate_mean",
+          "label": "Mean Learning Exploration Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "probability"
+        },
+        {
+          "id": "learning_total_reward_mean",
+          "label": "Mean Learning Total Reward",
+          "definitionVersion": "2.0.0",
+          "unit": "reward units per learning agent"
+        }
+      ]
+    },
+    {
+      "id": "robustness-learning-ablation-final",
+      "idSource": "declared",
+      "name": "Learning-Agent Ablation - Paired Publication Study",
+      "configPath": "experiments/robustness-final/03-learning-ablation.yaml",
+      "configSha256": "dafd0e22a385a433ce6976c8af9ccea189944885bf5412ea6a0127d6b27b8ef6",
+      "outputDirectory": "results/robustness-final/robustness-learning-ablation-final",
+      "classification": "exploratory",
+      "publicationRole": "supporting-exploratory",
+      "purpose": "Compares fixed heuristics with within-replicate tabular learning over four episodes.",
+      "researchQuestionIds": [
+        "ROBUSTNESS-LEARNING"
+      ],
+      "hypothesis": "Within-replicate learning changes governance activity without creating conservation errors.",
+      "primaryOutcome": "governance_activity_index",
+      "secondaryOutcomes": [
+        "proposal_completion_rate",
+        "voter_participation_rate",
+        "voter_concentration_gini"
+      ],
+      "smallestEffectOfInterest": {
+        "value": 0.05,
+        "unit": "governance activity index",
+        "rationale": "A change of this magnitude would alter interpretation of the core findings."
+      },
+      "analysisFamily": "publication-robustness",
+      "experimentalUnit": "One seeded DAO simulation replicate under one robustness condition.",
+      "conditionCount": 2,
+      "conditionLabels": [
+        "false",
+        "true"
+      ],
+      "replicatesPerCondition": 100,
+      "expectedRuns": 200,
+      "seedStrategy": "fixed",
+      "replicateSeeds": [
+        930001,
+        930038,
+        930075,
+        930112,
+        930149,
+        930186,
+        930223,
+        930260,
+        930297,
+        930334,
+        930371,
+        930408,
+        930445,
+        930482,
+        930519,
+        930556,
+        930593,
+        930630,
+        930667,
+        930704,
+        930741,
+        930778,
+        930815,
+        930852,
+        930889,
+        930926,
+        930963,
+        931000,
+        931037,
+        931074,
+        931111,
+        931148,
+        931185,
+        931222,
+        931259,
+        931296,
+        931333,
+        931370,
+        931407,
+        931444,
+        931481,
+        931518,
+        931555,
+        931592,
+        931629,
+        931666,
+        931703,
+        931740,
+        931777,
+        931814,
+        931851,
+        931888,
+        931925,
+        931962,
+        931999,
+        932036,
+        932073,
+        932110,
+        932147,
+        932184,
+        932221,
+        932258,
+        932295,
+        932332,
+        932369,
+        932406,
+        932443,
+        932480,
+        932517,
+        932554,
+        932591,
+        932628,
+        932665,
+        932702,
+        932739,
+        932776,
+        932813,
+        932850,
+        932887,
+        932924,
+        932961,
+        932998,
+        933035,
+        933072,
+        933109,
+        933146,
+        933183,
+        933220,
+        933257,
+        933294,
+        933331,
+        933368,
+        933405,
+        933442,
+        933479,
+        933516,
+        933553,
+        933590,
+        933627,
+        933664
+      ],
+      "stepsPerRun": 1000,
+      "workerCount": 4,
+      "estimatedRuntimeMinutes": 240,
+      "outcomes": [
+        {
+          "id": "proposal_completion_rate",
+          "label": "Proposal Completion Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "quorum_reach_rate",
+          "label": "Quorum Reach Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_participation_rate",
+          "label": "Voter Participation Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "proposal_abandonment_rate",
+          "label": "Proposal Abandonment Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "governance_activity_index",
+          "label": "Governance Activity Index",
+          "definitionVersion": "2.0.0",
+          "unit": "turnout-weighted terminal proposals per 100 simulation steps"
+        },
+        {
+          "id": "delegate_concentration",
+          "label": "Delegate Concentration",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "whale_influence",
+          "label": "Whale Influence",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_concentration_gini",
+          "label": "Voter Concentration Gini",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_growth_rate",
+          "label": "Treasury Growth Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_volatility",
+          "label": "Treasury Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "final_token_price",
+          "label": "Final Token Price",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "token_price_volatility",
+          "label": "Token Price Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "token_conservation_error",
+          "label": "Token Conservation Error",
+          "definitionVersion": "2.0.0",
+          "unit": "tokens"
+        },
+        {
+          "id": "total_proposals",
+          "label": "Total Proposals",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_agent_count",
+          "label": "Learning Agent Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_q_table_size_mean",
+          "label": "Mean Learning Q-Table Size",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_episode_count_mean",
+          "label": "Mean Learning Episode Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_exploration_rate_mean",
+          "label": "Mean Learning Exploration Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "probability"
+        },
+        {
+          "id": "learning_total_reward_mean",
+          "label": "Mean Learning Total Reward",
+          "definitionVersion": "2.0.0",
+          "unit": "reward units per learning agent"
+        }
+      ]
+    },
+    {
+      "id": "robustness-forum-ablation-final",
+      "idSource": "declared",
+      "name": "Forum-Layer Ablation - Paired Publication Study",
+      "configPath": "experiments/robustness-final/04-forum-ablation.yaml",
+      "configSha256": "9a73abf335119d669f2c1c558617e820063311f95ff582dcace597a211c81d65",
+      "outputDirectory": "results/robustness-final/robustness-forum-ablation-final",
+      "classification": "exploratory",
+      "publicationRole": "supporting-exploratory",
+      "purpose": "Measures whether simulated deliberation materially changes the core governance estimands.",
+      "researchQuestionIds": [
+        "ROBUSTNESS-FORUM"
+      ],
+      "hypothesis": "Enabling the forum layer changes participation and proposal completion by less than the declared practical threshold.",
+      "primaryOutcome": "voter_participation_rate",
+      "secondaryOutcomes": [
+        "proposal_completion_rate",
+        "quorum_reach_rate",
+        "governance_activity_index"
+      ],
+      "smallestEffectOfInterest": {
+        "value": 0.05,
+        "unit": "absolute proportion",
+        "rationale": "A change of this magnitude would alter interpretation of the core findings."
+      },
+      "analysisFamily": "publication-robustness",
+      "experimentalUnit": "One seeded DAO simulation replicate under one robustness condition.",
+      "conditionCount": 2,
+      "conditionLabels": [
+        "false",
+        "true"
+      ],
+      "replicatesPerCondition": 100,
+      "expectedRuns": 200,
+      "seedStrategy": "fixed",
+      "replicateSeeds": [
+        930001,
+        930038,
+        930075,
+        930112,
+        930149,
+        930186,
+        930223,
+        930260,
+        930297,
+        930334,
+        930371,
+        930408,
+        930445,
+        930482,
+        930519,
+        930556,
+        930593,
+        930630,
+        930667,
+        930704,
+        930741,
+        930778,
+        930815,
+        930852,
+        930889,
+        930926,
+        930963,
+        931000,
+        931037,
+        931074,
+        931111,
+        931148,
+        931185,
+        931222,
+        931259,
+        931296,
+        931333,
+        931370,
+        931407,
+        931444,
+        931481,
+        931518,
+        931555,
+        931592,
+        931629,
+        931666,
+        931703,
+        931740,
+        931777,
+        931814,
+        931851,
+        931888,
+        931925,
+        931962,
+        931999,
+        932036,
+        932073,
+        932110,
+        932147,
+        932184,
+        932221,
+        932258,
+        932295,
+        932332,
+        932369,
+        932406,
+        932443,
+        932480,
+        932517,
+        932554,
+        932591,
+        932628,
+        932665,
+        932702,
+        932739,
+        932776,
+        932813,
+        932850,
+        932887,
+        932924,
+        932961,
+        932998,
+        933035,
+        933072,
+        933109,
+        933146,
+        933183,
+        933220,
+        933257,
+        933294,
+        933331,
+        933368,
+        933405,
+        933442,
+        933479,
+        933516,
+        933553,
+        933590,
+        933627,
+        933664
+      ],
+      "stepsPerRun": 1000,
+      "workerCount": 4,
+      "estimatedRuntimeMinutes": 240,
+      "outcomes": [
+        {
+          "id": "proposal_completion_rate",
+          "label": "Proposal Completion Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "quorum_reach_rate",
+          "label": "Quorum Reach Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_participation_rate",
+          "label": "Voter Participation Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "proposal_abandonment_rate",
+          "label": "Proposal Abandonment Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "governance_activity_index",
+          "label": "Governance Activity Index",
+          "definitionVersion": "2.0.0",
+          "unit": "turnout-weighted terminal proposals per 100 simulation steps"
+        },
+        {
+          "id": "delegate_concentration",
+          "label": "Delegate Concentration",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "whale_influence",
+          "label": "Whale Influence",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_concentration_gini",
+          "label": "Voter Concentration Gini",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_growth_rate",
+          "label": "Treasury Growth Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_volatility",
+          "label": "Treasury Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "final_token_price",
+          "label": "Final Token Price",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "token_price_volatility",
+          "label": "Token Price Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "token_conservation_error",
+          "label": "Token Conservation Error",
+          "definitionVersion": "2.0.0",
+          "unit": "tokens"
+        },
+        {
+          "id": "total_proposals",
+          "label": "Total Proposals",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_agent_count",
+          "label": "Learning Agent Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_q_table_size_mean",
+          "label": "Mean Learning Q-Table Size",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_episode_count_mean",
+          "label": "Mean Learning Episode Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_exploration_rate_mean",
+          "label": "Mean Learning Exploration Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "probability"
+        },
+        {
+          "id": "learning_total_reward_mean",
+          "label": "Mean Learning Total Reward",
+          "definitionVersion": "2.0.0",
+          "unit": "reward units per learning agent"
+        }
+      ]
+    },
+    {
+      "id": "robustness-delegation-depth-final",
+      "idSource": "declared",
+      "name": "Delegation-Depth Sensitivity - Paired Publication Study",
+      "configPath": "experiments/robustness-final/05-delegation-depth.yaml",
+      "configSha256": "685594983941758e0895488ed4e18673610c072b9d3bed9ac10723ed275f6647",
+      "outputDirectory": "results/robustness-final/robustness-delegation-depth-final",
+      "classification": "exploratory",
+      "publicationRole": "supporting-exploratory",
+      "purpose": "Stress-tests shallow, bounded, and unlimited delegation resolution in a delegation-specialist population.",
+      "researchQuestionIds": [
+        "ROBUSTNESS-DELEGATION"
+      ],
+      "hypothesis": "Delegation resolution depth changes whale vote-weight influence more than it changes proposal completion.",
+      "primaryOutcome": "whale_influence",
+      "secondaryOutcomes": [
+        "delegate_concentration",
+        "voter_concentration_gini",
+        "proposal_completion_rate",
+        "voter_participation_rate"
+      ],
+      "smallestEffectOfInterest": {
+        "value": 0.05,
+        "unit": "absolute vote-weight share",
+        "rationale": "A change of this magnitude would alter interpretation of the core findings."
+      },
+      "analysisFamily": "publication-robustness",
+      "experimentalUnit": "One seeded DAO simulation replicate under one robustness condition.",
+      "conditionCount": 3,
+      "conditionLabels": [
+        "1",
+        "3",
+        "0"
+      ],
+      "replicatesPerCondition": 100,
+      "expectedRuns": 300,
+      "seedStrategy": "fixed",
+      "replicateSeeds": [
+        930001,
+        930038,
+        930075,
+        930112,
+        930149,
+        930186,
+        930223,
+        930260,
+        930297,
+        930334,
+        930371,
+        930408,
+        930445,
+        930482,
+        930519,
+        930556,
+        930593,
+        930630,
+        930667,
+        930704,
+        930741,
+        930778,
+        930815,
+        930852,
+        930889,
+        930926,
+        930963,
+        931000,
+        931037,
+        931074,
+        931111,
+        931148,
+        931185,
+        931222,
+        931259,
+        931296,
+        931333,
+        931370,
+        931407,
+        931444,
+        931481,
+        931518,
+        931555,
+        931592,
+        931629,
+        931666,
+        931703,
+        931740,
+        931777,
+        931814,
+        931851,
+        931888,
+        931925,
+        931962,
+        931999,
+        932036,
+        932073,
+        932110,
+        932147,
+        932184,
+        932221,
+        932258,
+        932295,
+        932332,
+        932369,
+        932406,
+        932443,
+        932480,
+        932517,
+        932554,
+        932591,
+        932628,
+        932665,
+        932702,
+        932739,
+        932776,
+        932813,
+        932850,
+        932887,
+        932924,
+        932961,
+        932998,
+        933035,
+        933072,
+        933109,
+        933146,
+        933183,
+        933220,
+        933257,
+        933294,
+        933331,
+        933368,
+        933405,
+        933442,
+        933479,
+        933516,
+        933553,
+        933590,
+        933627,
+        933664
+      ],
+      "stepsPerRun": 1000,
+      "workerCount": 4,
+      "estimatedRuntimeMinutes": 240,
+      "outcomes": [
+        {
+          "id": "proposal_completion_rate",
+          "label": "Proposal Completion Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "quorum_reach_rate",
+          "label": "Quorum Reach Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_participation_rate",
+          "label": "Voter Participation Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "proposal_abandonment_rate",
+          "label": "Proposal Abandonment Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "governance_activity_index",
+          "label": "Governance Activity Index",
+          "definitionVersion": "2.0.0",
+          "unit": "turnout-weighted terminal proposals per 100 simulation steps"
+        },
+        {
+          "id": "delegate_concentration",
+          "label": "Delegate Concentration",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "whale_influence",
+          "label": "Whale Influence",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "voter_concentration_gini",
+          "label": "Voter Concentration Gini",
+          "definitionVersion": "2.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_growth_rate",
+          "label": "Treasury Growth Rate",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "treasury_volatility",
+          "label": "Treasury Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "final_token_price",
+          "label": "Final Token Price",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "token_price_volatility",
+          "label": "Token Price Volatility",
+          "definitionVersion": "1.0.0",
+          "unit": "proportion"
+        },
+        {
+          "id": "token_conservation_error",
+          "label": "Token Conservation Error",
+          "definitionVersion": "2.0.0",
+          "unit": "tokens"
+        },
+        {
+          "id": "total_proposals",
+          "label": "Total Proposals",
+          "definitionVersion": "1.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_agent_count",
+          "label": "Learning Agent Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_q_table_size_mean",
+          "label": "Mean Learning Q-Table Size",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_episode_count_mean",
+          "label": "Mean Learning Episode Count",
+          "definitionVersion": "2.0.0",
+          "unit": "count or index"
+        },
+        {
+          "id": "learning_exploration_rate_mean",
+          "label": "Mean Learning Exploration Rate",
+          "definitionVersion": "2.0.0",
+          "unit": "probability"
+        },
+        {
+          "id": "learning_total_reward_mean",
+          "label": "Mean Learning Total Reward",
+          "definitionVersion": "2.0.0",
+          "unit": "reward units per learning agent"
         }
       ]
     }
