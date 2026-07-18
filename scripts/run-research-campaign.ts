@@ -35,6 +35,7 @@ import {
 } from '../lib/research/calibration-validation-report';
 import { captureLlmProviderProvenance } from '../lib/research/llm-provenance';
 import { llmRunDiagnosticError } from '../lib/research/llm-run-diagnostics';
+import { campaignCheckpointDirectory } from '../lib/research/campaign-checkpoint';
 
 interface Arguments {
   campaignId: string;
@@ -346,7 +347,14 @@ async function main(): Promise<void> {
   }
   const runners = experiments.map(experiment => ({
     ...experiment,
-    runner: new BatchRunner(experiment.config, { concurrency: args.workers }),
+    runner: new BatchRunner(experiment.config, {
+      concurrency: args.workers,
+      checkpointDir: campaignCheckpointDirectory(
+        artifactRoot,
+        args.campaignId,
+        experiment.config.id!,
+      ),
+    }),
   }));
   const generatedTasks = runners.map(experiment => ({
     experimentId: experiment.config.id!,
