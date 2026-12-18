@@ -129,9 +129,13 @@ describe('Phase 1-7 core invariants & regression tests', () => {
     expect(validation.issues).toEqual([]);
   });
 
-  it('rl_tier dqn attaches Tier 3 DQN policies to simulation agents', () => {
+  it('rl_tier dqn attaches Tier 3 DQN policies and executes stepDQNPolicies without error', async () => {
     const sim = new DAOSimulation({ seed: 99, num_developers: 2, num_investors: 2, rl_tier: 'dqn' });
     expect(sim.rlTier).toBe('dqn');
     expect(sim.dqnPolicies.size).toBe(sim.dao.members.length);
+    for (let i = 0; i < 6; i++) {
+      await sim.step();
+    }
+    expect(sim.currentStep).toBe(6);
   });
 });

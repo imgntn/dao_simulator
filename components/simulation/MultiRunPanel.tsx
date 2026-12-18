@@ -22,6 +22,30 @@ export function MultiRunPanel() {
   const calibrationProfiles = useSimulationStore(s => s.calibrationProfiles);
   const marketData = useSimulationStore(s => s.marketData);
   const [numRuns, setNumRuns] = useState(5);
+  const [cityLoading, setCityLoading] = useState(false);
+  const [cityData, setCityData] = useState<{
+    steps: number;
+    interDAOProposals: number;
+    bridges: number;
+    daos: Array<{ id: string; name: string; tokenSymbol: string; members: number; proposals: number; approved: number; treasuryFunds: number; tokenPrice: number }>;
+  } | null>(null);
+
+  const runCityPreview = useCallback(async () => {
+    if (cityLoading) return;
+    setCityLoading(true);
+    try {
+      const res = await fetch('/api/simulation/city', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ steps: 24, seed: config.seed ?? 42 }),
+      });
+      if (res.ok) {
+        setCityData(await res.json());
+      }
+    } finally {
+      setCityLoading(false);
+    }
+  }, [cityLoading, config.seed]);
   const { trackEvent } = useAnalytics();
 
   const handleStart = useCallback(() => {
@@ -132,9 +156,48 @@ export function MultiRunPanel() {
           </div>
         </div>
       )}
+      {/* Multi-DAO Ecosystem Preview (DAOCity) */}
+      <div className="mt-4 pt-4 border-t border-[var(--sim-border)] space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h4 className="text-xs font-semibold text-[var(--sim-text)]">Multi-DAO Ecosystem (DAOCity)</h4>
+            <p className="text-[10px] text-[var(--sim-text-dim)]">3 federated DAOs with bridges &amp; inter-DAO proposals</p>
+          </div>
+          <button
+            type="button"
+            onClick={runCityPreview}
+            disabled={cityLoading}
+            className="px-2.5 py-1 text-xs rounded bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text)] disabled:opacity-40"
+          >
+            {cityLoading ? 'Running…' : 'Run 3-DAO City'}
+          </button>
+        </div>
+        {cityData && (
+          <div className="space-y-2">
+            <div className="flex gap-3 text-[10px] font-mono text-[var(--sim-text-muted)]">
+              <span>Steps: {cityData.steps}</span>
+              <span>Bridges: {cityData.bridges}</span>
+              <span>Inter-DAO Proposals: {cityData.interDAOProposals}</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {cityData.daos.map(d => (
+                <div key={d.id} className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] p-2 text-[11px]">
+                  <div className="font-semibold text-[var(--sim-text)] truncate">{d.name}</div>
+                  <div className="mt-1 font-mono text-[10px] text-[var(--sim-text-muted)] space-y-0.5">
+                    <div>Treasury: ${d.treasuryFunds.toLocaleString()} {d.tokenSymbol}</div>
+                    <div>Price: ${d.tokenPrice.toFixed(3)} · Members: {d.members}</div>
+                    <div>Proposals: {d.approved}/{d.proposals} approved</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
 
 function formatStat(v: number): string {
   if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;

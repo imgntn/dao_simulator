@@ -2476,6 +2476,11 @@ export class DAOSimulation extends Model {
       await this.prepareLLMAgentDecisions();
     }
 
+    // Step Tier 3 DQN policies (when rl_tier === 'dqn')
+    if (this.rlTier === 'dqn' && this.dqnPolicies.size > 0) {
+      this.stepDQNPolicies();
+    }
+
     // Step agents - await to handle async schedulers
     const result = this.schedule.step();
     if (result instanceof Promise) {
@@ -2842,6 +2847,47 @@ export class DAOSimulation extends Model {
   /**
    * Live runtime mutators for interactive simulation injection (browser worker / API).
    */
+  /**
+   * Execute one step of Tier 3 DQN policy inference and experience-replay training.
+   */
+  private stepDQNPolicies(): void {
+    const price = this.dao.treasury.getTokenPrice(this.dao.tokenSymbol) || 1;
+    const treasuryRatio = Math.min(2, this.dao.treasury.funds / Math.max(1, constants.INITIAL_TREASURY_FUNDING));
+    const latest = this.dataCollector?.getLatestStats();
+    const gini = latest?.gini ?? 0.4;
+    const participation = latest?.avgParticipationRate ?? 0.3;
+    const totalTokens = Math.max(1, this.dao.members.reduce((s, m) => s + m.tokens, 0));
+
+    for (const member of this.dao.members) {
+      const dqn = this.dqnPolicies.get(member.uniqueId);
+      if (!dqn) continue;
+      const state = [
+        Math.min(5, price),
+        treasuryRatio,
+        gini,
+        participation,
+        member.optimism,
+        Math.min(1, member.tokens / totalTokens),
+      ];
+      const action = dqn.selectAction(state);
+      if (action === 0) {
+        member.optimism = Math.min(0.95, member.optimism + 0.01);
+      } else if (action === 1) {
+        member.optimism = Math.max(0.05, member.optimism - 0.01);
+      }
+      const reward = (treasuryRatio - 0.8) * 0.5 + participation * 0.5 - gini * 0.3;
+      const nextState = [
+        Math.min(5, price),
+        treasuryRatio,
+        gini,
+        participation,
+        member.optimism,
+        Math.min(1, member.tokens / totalTokens),
+      ];
+      dqn.update(state, action, reward, nextState, false);
+    }
+  }
+
   setGovernanceRule(
     ruleName: string,
     overrides?: { quorumPercentage?: number; threshold?: number }

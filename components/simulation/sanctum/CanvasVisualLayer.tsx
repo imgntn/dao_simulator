@@ -239,7 +239,11 @@ export function CanvasVisualLayer({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, metrics.width, metrics.height);
+    const cx = metrics.width / 2;
+    const cy = metrics.height / 2;
+    ctx.setTransform(zoom, 0, 0, zoom, cx * (1 - zoom) + pan.x * metrics.dpr, cy * (1 - zoom) + pan.y * metrics.dpr);
     hitRef.current = [];
     const detail = getDetailLevel(zoom, quality);
     if (quality !== 'low') drawAmbientLighting(ctx, metrics, nextScene.step);
@@ -247,7 +251,7 @@ export function CanvasVisualLayer({
     if (quality !== 'low') drawDelegations(ctx, metrics, nextScene);
     drawAgents(ctx, metrics, nextScene.agents, showLabels, nextScene.step, detail, hitRef.current);
     if (quality === 'high') drawEvents(ctx, metrics, nextScene.events, nextScene.step);
-  }, [quality, zoom]);
+  }, [quality, zoom, pan]);
 
   useEffect(() => {
     sceneRef.current = scene;

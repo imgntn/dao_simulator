@@ -8,6 +8,7 @@
 /// <reference lib="webworker" />
 
 import { DAOSimulation } from '../engine/simulation';
+import { Proposal } from '../data-structures/proposal';
 import type { DAOMember } from '../agents/base';
 import type { DAOSimulationConfig } from '../engine/simulation';
 import { CalibrationLoader } from '../digital-twins/calibration-loader';
@@ -52,6 +53,7 @@ function toSimConfig(config: BrowserSimConfig, _profile: CalibrationProfile | nu
     num_llm_agents: 0,
     num_llm_reporters: 0,
     learning_enabled: config.learningEnabled ?? false,
+    rl_tier: config.rlTier ?? 'tabular',
   };
 
   // Agent counts
@@ -149,6 +151,8 @@ async function createAndRegisterAgent(simulation: DAOSimulation, profile: Custom
     citizenagent: agentsMod.CitizenAgent as unknown as AgentCtorType,
     stewardagent: agentsMod.StewardAgent as unknown as AgentCtorType,
     securitycouncilmember: agentsMod.SecurityCouncilMember as unknown as AgentCtorType,
+    sybilattacker: agentsMod.SybilAttacker as unknown as AgentCtorType,
+    flashloanattacker: agentsMod.FlashLoanAttacker as unknown as AgentCtorType,
   };
 
   const AgentCtor = classMap[typeKey] ?? (agentsMod.DAOMember as unknown as AgentCtorType);
@@ -376,6 +380,12 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
 
         sim = new DAOSimulation(simConfig);
         sim.dao.treasury.setMaxLedgerEntries(2000);
+        for (let i = 0; i < (msg.config.numSybilAttackers ?? 0); i++) {
+          await createAndRegisterAgent(sim, { type: 'sybil_attacker', tokens: 2500, optimism: 0.2, oppositionBias: 0.7, name: `sybil_${i}` });
+        }
+        for (let i = 0; i < (msg.config.numFlashLoanAttackers ?? 0); i++) {
+          await createAndRegisterAgent(sim, { type: 'flashloan_attacker', tokens: 5000, optimism: 0.15, oppositionBias: 0.85, name: `flashloan_${i}` });
+        }
         recentEvents = [];
         eventBuffer = [];
         wireEvents(sim);
@@ -433,6 +443,12 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
 
         sim = new DAOSimulation(resetSimConfig);
         sim.dao.treasury.setMaxLedgerEntries(2000);
+        for (let i = 0; i < (msg.config.numSybilAttackers ?? 0); i++) {
+          await createAndRegisterAgent(sim, { type: 'sybil_attacker', tokens: 2500, optimism: 0.2, oppositionBias: 0.7, name: `sybil_${i}` });
+        }
+        for (let i = 0; i < (msg.config.numFlashLoanAttackers ?? 0); i++) {
+          await createAndRegisterAgent(sim, { type: 'flashloan_attacker', tokens: 5000, optimism: 0.15, oppositionBias: 0.85, name: `flashloan_${i}` });
+        }
         wireEvents(sim);
 
         postOut({
@@ -452,6 +468,33 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         // Emit immediate snapshot so UI reflects live config change right away
         const snapshot = extractSnapshot(sim, recentEvents.slice(-20));
         postOut({ type: 'stepComplete', snapshot });
+        break;
+      }
+
+      case 'injectProposal': {
+        if (!sim) break;
+        const creator = sim.dao.members[0]?.uniqueId ?? 'facilitator';
+        const proposal = new Proposal(
+          sim.dao,
+          creator,
+          msg.title.trim() || 'Community Treasury Initiative',
+          `Injected ${msg.category} proposal`,
+          Math.max(0, msg.fundingGoal),
+          24
+        );
+        proposal.type = msg.category || 'treasury';
+        proposal.creationTime = sim.currentStep;
+        sim.dao.proposals.push(proposal);
+        sim.eventBus.publish('proposal_created', {
+          step: sim.currentStep,
+          proposalId: proposal.uniqueId,
+          title: proposal.title,
+          creator,
+        });
+        recentEvents = [...recentEvents, ...eventBuffer].slice(-MAX_RECENT_EVENTS);
+        eventBuffer = [];
+        const snap = extractSnapshot(sim, recentEvents.slice(-20));
+        postOut({ type: 'stepComplete', snapshot: snap });
         break;
       }
 

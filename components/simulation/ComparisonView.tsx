@@ -23,6 +23,27 @@ const GOVERNANCE_RULES = [
   { value: 'futarchy', label: 'Futarchy' },
 ];
 
+function DualCompareSparkline({ label, a, b }: { label: string; a: number[]; b: number[] }) {
+  const all = [...a, ...b];
+  const min = Math.min(...all);
+  const max = Math.max(...all);
+  const range = max - min || 1;
+  const w = 160;
+  const h = 36;
+  const maxLen = Math.max(a.length, b.length, 2);
+  const pts = (arr: number[]) =>
+    arr.map((v, i) => `${((i / (maxLen - 1)) * w).toFixed(1)},${(h - ((v - min) / range) * (h - 4) - 2).toFixed(1)}`).join(' ');
+  return (
+    <div className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] p-2">
+      <div className="text-[9px] uppercase tracking-wider text-[var(--sim-text-dim)]">{label} (A cyan · B purple)</div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="mt-1 w-full h-9">
+        <polyline points={pts(a)} fill="none" stroke="#22d3ee" strokeWidth={1.5} />
+        <polyline points={pts(b)} fill="none" stroke="#c084fc" strokeWidth={1.5} strokeDasharray="3 2" />
+      </svg>
+    </div>
+  );
+}
+
 function formatCompact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
@@ -53,6 +74,7 @@ function DeltaIndicator({ a, b, higherIsBetter = true }: { a: number; b: number;
 export function ComparisonView() {
   const mainStatus = useSimulationStore(s => s.status);
   const mainSnap = useSimulationStore(s => s.snapshot);
+  const mainHistory = useSimulationStore(s => s.history);
   const mainConfig = useSimulationStore(s => s.config);
   const mainAvailableDaos = useSimulationStore(s => s.availableDaos);
   const mainCalibrationProfiles = useSimulationStore(s => s.calibrationProfiles);
@@ -64,6 +86,7 @@ export function ComparisonView() {
 
   const compStatus = useComparisonStore(s => s.status);
   const compSnap = useComparisonStore(s => s.snapshot);
+  const compHistory = useComparisonStore(s => s.history);
   const compConfig = useComparisonStore(s => s.config);
   const compInitialize = useComparisonStore(s => s.initialize);
   const compStart = useComparisonStore(s => s.start);
@@ -217,6 +240,25 @@ export function ComparisonView() {
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {mainSnap && compSnap ? (
           <>
+            {/* Paired seed lock & overlaid trajectories */}
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--sim-border)]">
+              <span className="text-[10px] font-mono text-[var(--sim-text-dim)]">
+                Seeds: A={mainConfig.seed ?? 42} · B={compConfig.seed ?? 42}
+              </span>
+              <button
+                type="button"
+                onClick={() => compReset({ ...compConfig, seed: mainConfig.seed ?? 42 })}
+                className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-0.5 text-[10px] text-[var(--sim-accent)] hover:border-[var(--sim-accent)]"
+              >
+                Match Seed ({mainConfig.seed ?? 42})
+              </button>
+            </div>
+            {mainHistory.length >= 2 && compHistory.length >= 2 && (
+              <div className="grid grid-cols-2 gap-2 pb-2">
+                <DualCompareSparkline label="Treasury" a={mainHistory.map(s => s.treasuryFunds)} b={compHistory.map(s => s.treasuryFunds)} />
+                <DualCompareSparkline label="Gini" a={mainHistory.map(s => s.gini)} b={compHistory.map(s => s.gini)} />
+              </div>
+            )}
             <div className="flex items-center gap-2 text-[10px] text-[var(--sim-text-dim)] uppercase tracking-wider mb-2">
               <span className="flex-1 text-right text-[var(--sim-accent)]">Config A</span>
               <span className="w-8" />

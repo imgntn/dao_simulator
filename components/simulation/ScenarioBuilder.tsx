@@ -47,6 +47,12 @@ const CURATED_SCENARIOS: Array<{
     },
   },
   {
+    id: 'governance-attack-drill',
+    label: 'Flash-Loan & Sybil Attack',
+    desc: 'Injects Sybil + Flash-Loan attackers against quadratic defense',
+    patch: { daoId: 'generic', governanceRule: 'quadratic', numSybilAttackers: 2, numFlashLoanAttackers: 1, governanceQuorumPercentage: 0.15, seed: 606 },
+  },
+  {
     id: 'optimism-twin',
     label: 'Optimism Bicameral',
     desc: 'Real digital twin governance + adaptive RL agents',
@@ -150,6 +156,17 @@ export function ScenarioBuilder() {
             onChange={e => updateConfig({ useRealGovernance: e.target.checked })}
           />
         </label>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[var(--sim-text-muted)]">RL Algorithm Tier</span>
+          <select
+            value={config.rlTier ?? 'tabular'}
+            onChange={e => updateConfig({ rlTier: e.target.value as 'tabular' | 'dqn', learningEnabled: true })}
+            className="rounded border border-[var(--sim-border)] bg-[var(--sim-bg)] px-2 py-0.5 text-[11px] text-[var(--sim-text)]"
+          >
+            <option value="tabular">Tier 1-2 Tabular Q</option>
+            <option value="dqn">Tier 3 Deep Q-Network (DQN)</option>
+          </select>
+        </div>
         <label className="flex items-center justify-between gap-2 cursor-pointer">
           <span className="text-[var(--sim-text-muted)]">Adaptive RL Agents (Q-Learning)</span>
           <input

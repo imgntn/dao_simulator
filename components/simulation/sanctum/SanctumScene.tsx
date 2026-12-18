@@ -1460,10 +1460,17 @@ function CreatureInspector({
         background:  hasVote ? (agent.lastVote ? `${PALETTE.voteFor}18` : `${PALETTE.voteAgainst}18`) : 'rgba(20,10,40,0.5)',
       }}>
         {hasVote ? (
-          <span style={{ color: agent.lastVote ? PALETTE.voteFor : PALETTE.voteAgainst }}>
-            {agent.lastVote ? '■ Voted FOR' : '■ Voted AGAINST'}
-            {isRecent && <span className="ml-1 opacity-70">(just now)</span>}
-          </span>
+          <div className="space-y-1">
+            <span style={{ color: agent.lastVote ? PALETTE.voteFor : PALETTE.voteAgainst }}>
+              {agent.lastVote ? '■ Voted FOR' : '■ Voted AGAINST'}
+              {isRecent && <span className="ml-1 opacity-70">(just now)</span>}
+            </span>
+            <p className="text-[10px] leading-snug opacity-80" style={{ color: MG }}>
+              {agent.lastVote
+                ? `Constructive alignment (optimism ${Math.round(agent.optimism * 100)}%, fatigue ${Math.round((agent.voterFatigue ?? 0) * 100)}%).`
+                : `Skeptical stance (opposition bias ${Math.round((agent.oppositionBias ?? 0) * 100)}%, optimism ${Math.round(agent.optimism * 100)}%).`}
+            </p>
+          </div>
         ) : (
           <span className="opacity-60" style={{ color: MG }}>○ Not yet voted</span>
         )}
@@ -1486,6 +1493,12 @@ function CreatureInspector({
         </div>
         <TokenSparkline />
         <div className="mt-2 mb-0.5 text-[10px] uppercase tracking-widest opacity-60" style={{ color: MG }}>Activity</div>
+        <div className="text-[11px] flex justify-between" style={{ color: MG }}>
+          <span>Power share</span>
+          <span className="font-bold tabular-nums" style={{ color: MG_LT }}>
+            {((agent.tokens + agent.stakedTokens) / Math.max(1, agents.reduce((s, a) => s + a.tokens + a.stakedTokens, 0)) * 100).toFixed(1)}%
+          </span>
+        </div>
         <div className="text-[11px] flex justify-between" style={{ color: MG }}>
           <span>Votes cast</span>
           <span className="font-bold tabular-nums" style={{ color: MG_LT }}>{agent.totalVotesCast}</span>
@@ -1904,8 +1917,9 @@ useEffect(() => {
           <StaticCaveCeiling />
           {!focusMode && <StaticRoomLabels />}
         </svg>
-        {!(rendererMode === 'three' && threeAvailable) && (
-          <CanvasVisualLayer
+      </div>
+      {!(rendererMode === 'three' && threeAvailable) && (
+        <CanvasVisualLayer
             snapshot={snapshot}
             ceremonies={ceremonies}
             shelving={shelving}
@@ -1920,8 +1934,7 @@ useEffect(() => {
             onSelectedAgentPosition={setSelectedAgentPosition}
             onVisualStats={handleCanvasStats}
           />
-        )}
-      </div>
+      )}
       {rendererMode === 'three' && threeAvailable && (
         <SanctumThreeLayer
             snapshot={snapshot}

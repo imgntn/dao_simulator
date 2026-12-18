@@ -161,6 +161,7 @@ export interface BrowserSimConfig {
   blackSwanFrequency?: number;
   blackSwanSeverityScale?: number;
   learningEnabled?: boolean;
+  rlTier?: 'tabular' | 'dqn';
   scheduledBlackSwans?: Array<{ step: number; category: string; severity: number }>;
 }
 
@@ -180,6 +181,7 @@ export type WorkerInMessage =
   | { type: 'dispose' }
   | { type: 'injectConfig'; changes: Partial<BrowserSimConfig> }
   | { type: 'injectAgent'; profile: CustomAgentProfile }
+  | { type: 'injectProposal'; title: string; fundingGoal: number; category: string }
   | { type: 'forkState' }
   | {
       type: 'runBatch';

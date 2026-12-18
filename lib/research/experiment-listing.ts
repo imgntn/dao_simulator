@@ -121,7 +121,7 @@ export function listResults(stateFilter?: string): ResultSummary[] {
     const found: string[] = [];
 
     const hasArtifacts = ['summary.json', 'status.json'].some((file) =>
-      fs.existsSync(path.join(currentDir, file))
+      fs.existsSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ currentDir, file))
     );
     if (hasArtifacts && relativeDir) {
       found.push(relativeDir.replace(/\\/g, '/'));

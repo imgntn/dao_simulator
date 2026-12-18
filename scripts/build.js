@@ -1,11 +1,12 @@
 const { spawn } = require('child_process');
+const path = require('path');
 
-const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const cmd = [npmBin, ['run', 'build:next']];
+const nextBin = path.join(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next');
+const args = [nextBin, 'build', '--turbopack'];
 
-console.log(`[build] cmd=${cmd[0]} ${cmd[1].join(' ')}`);
-const child = spawn(cmd[0], cmd[1], {
+console.log(`[build] cmd=${process.execPath} ${args.join(' ')}`);
+const child = spawn(process.execPath, args, {
   stdio: 'inherit',
-  shell: process.platform === 'win32',
+  shell: false,
 });
 child.on('exit', (code) => process.exit(code ?? 0));
