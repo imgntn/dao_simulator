@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import type { SimulationSnapshot, BrowserSimConfig, WorkerOutMessage } from './worker-protocol';
 import type { CalibrationProfile } from '../digital-twins/calibration-loader';
+import { createSimWorker } from './worker-client';
 
 export type BranchStatus = 'idle' | 'forking' | 'paused' | 'running' | 'error';
 
@@ -80,54 +81,49 @@ export const useBranchStore = create<BranchState>((set, get) => ({
       branchHistory: [],
     });
 
-    const worker = new Worker(
-      new URL('./simulation-worker.ts', import.meta.url),
-      { type: 'module' }
-    );
-
-    worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
-      const msg = event.data;
-      switch (msg.type) {
-        case 'ready':
-          worker.postMessage({
-            type: 'init',
-            config: branchConfig,
-            calibrationProfiles,
-            marketData,
-          });
-          break;
-        case 'initialized':
-          worker.postMessage({
-            type: 'runToStep',
-            targetStep: forkStep,
-            postForkChanges: intervention,
-          });
-          break;
-        case 'forkReady':
-          set({
-            status: 'running',
-            branchHistory: [msg.snapshot],
-          });
-          worker.postMessage({ type: 'start' });
-          break;
-        case 'stepComplete':
-          set(prev => {
-            const next = [...prev.branchHistory, msg.snapshot];
-            if (next.length > MAX_BRANCH_HISTORY) {
-              next.splice(0, next.length - MAX_BRANCH_HISTORY);
-            }
-            return { branchHistory: next };
-          });
-          break;
-        case 'error':
-          set({ status: 'error', error: msg.message });
-          break;
+    const worker = createSimWorker(
+      (msg: WorkerOutMessage) => {
+        switch (msg.type) {
+          case 'ready':
+            worker.postMessage({
+              type: 'init',
+              config: branchConfig,
+              calibrationProfiles,
+              marketData,
+            });
+            break;
+          case 'initialized':
+            worker.postMessage({
+              type: 'runToStep',
+              targetStep: forkStep,
+              postForkChanges: intervention,
+            });
+            break;
+          case 'forkReady':
+            set({
+              status: 'running',
+              branchHistory: [msg.snapshot],
+            });
+            worker.postMessage({ type: 'start' });
+            break;
+          case 'stepComplete':
+            set(prev => {
+              const next = [...prev.branchHistory, msg.snapshot];
+              if (next.length > MAX_BRANCH_HISTORY) {
+                next.splice(0, next.length - MAX_BRANCH_HISTORY);
+              }
+              return { branchHistory: next };
+            });
+            break;
+          case 'error':
+            set({ status: 'error', error: msg.message });
+            break;
+        }
+      },
+      (errMessage) => {
+        set({ status: 'error', error: errMessage });
       }
-    };
-
-    worker.onerror = (err) => {
-      set({ status: 'error', error: err.message || 'Counterfactual worker crashed' });
-    };
+    );
 
     set({ worker });
   },

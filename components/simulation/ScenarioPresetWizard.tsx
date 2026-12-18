@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
+import { SCENARIO_CATALOG } from '@/lib/browser/scenario-catalog';
 
 interface ScenarioPresetWizardProps {
   onClose: () => void;
@@ -277,7 +278,7 @@ export function ScenarioPresetWizard({ onClose }: ScenarioPresetWizardProps) {
     setQuorum(Math.round((nextConfig.governanceQuorumPercentage ?? 0.18) * 100));
     setSeed(nextConfig.seed ?? 42);
     setTotalSteps(nextConfig.totalSteps);
-    setShockSeverity(nextConfig.blackSwanSeverityScale ?? 6);
+    setShockSeverity(nextConfig.blackSwanSeverityScale && nextConfig.blackSwanSeverityScale <= 1 ? nextConfig.blackSwanSeverityScale : 0.6);
     setShockStep(nextConfig.scheduledBlackSwans?.[0]?.step ?? 120);
     updateConfig(nextConfig);
   }
@@ -324,6 +325,26 @@ export function ScenarioPresetWizard({ onClose }: ScenarioPresetWizardProps) {
           </button>
         </div>
 
+        <div className="border-b px-4 py-2.5 flex flex-wrap items-center gap-1.5" style={{ borderColor: 'var(--sim-border)' }}>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sim-text-dim)] mr-1">Quick Drills:</span>
+          {SCENARIO_CATALOG.map(sc => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => {
+                if (sc.patch.daoId) setDaoId(sc.patch.daoId);
+                if (sc.patch.governanceRule) setGovernanceRule(sc.patch.governanceRule);
+                if (sc.patch.governanceQuorumPercentage) setQuorum(Math.round(sc.patch.governanceQuorumPercentage * 100));
+                if (sc.patch.seed !== undefined) setSeed(sc.patch.seed);
+                if (sc.patch.blackSwanEnabled) setRisk('volatile');
+              }}
+              className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-0.5 text-[10px] text-[var(--sim-text)] hover:border-[var(--sim-accent)]"
+              title={sc.desc}
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
         <div className="grid gap-4 p-4 md:grid-cols-2">
           <section>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--sim-text-muted)]">DAO</h3>
@@ -425,7 +446,7 @@ export function ScenarioPresetWizard({ onClose }: ScenarioPresetWizardProps) {
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--sim-text-muted)]">Crisis Authoring</h3>
             <div className="space-y-2 rounded border p-3 text-xs" style={{ borderColor: 'var(--sim-border)' }}>
               <RangeRow label="Shock step" value={shockStep} min={20} max={Math.max(60, totalSteps)} step={10} onChange={setShockStep} />
-              <RangeRow label="Severity" value={shockSeverity} min={1} max={10} step={1} onChange={setShockSeverity} />
+              <RangeRow label="Severity" value={shockSeverity} min={0.1} max={1} step={0.1} onChange={setShockSeverity} />
               <div className="text-[11px] leading-snug text-[var(--sim-text-muted)]">
                 Scheduled shock: {risk === 'calm' ? 'disabled' : `s${shockStep}, severity ${shockSeverity}`}
               </div>

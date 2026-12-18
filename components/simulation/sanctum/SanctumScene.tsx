@@ -14,6 +14,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { playSanctumTone } from '@/lib/browser/sanctum-audio';
+import { ProposalDrawer } from './ProposalDrawer';
 import { useBranchStore } from '@/lib/browser/branch-store';
 import type { PerformanceAverages, SanctumRendererMode, SanctumRendererStats, ThreeRendererStats, VisualSceneDrawStats } from '@/lib/browser/renderer-stats';
 import { averagePerformanceSamples, getPerformanceHealth } from '@/lib/browser/renderer-stats';
@@ -1733,6 +1734,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
 
   // ── Ceremony tracking ──────────────────────────────────────────
   const [showPerfHud, setShowPerfHud] = useState(false);
+  const [showProposals, setShowProposals] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [momentBanner, setMomentBanner] = useState<{ text: string; tone: 'gold' | 'rose' | 'storm'; step: number } | null>(null);
@@ -1999,6 +2001,20 @@ useEffect(() => {
         >
           {audioEnabled ? 'Sound On' : 'Sound Off'}
         </button>
+        <button
+          type="button"
+          onClick={() => setShowProposals(v => !v)}
+          className="rounded border px-2 py-0.5 text-[10px] font-mono transition-colors"
+          style={{
+            borderColor: showProposals ? MG_LT : 'rgba(196,144,32,0.3)',
+            background: 'rgba(10,6,24,0.78)',
+            color: showProposals ? MG_LT : 'rgba(232,192,80,0.65)',
+          }}
+          title="Inspect open and recent governance proposals"
+          aria-pressed={showProposals}
+        >
+          Proposals ({snapshot.openProposalCount}/{snapshot.proposalCount})
+        </button>
       </div>
       {momentBanner && (
         <div
@@ -2028,6 +2044,14 @@ useEffect(() => {
         onToggleFocusMode={() => setFocusMode(v => !v)}
       />
       <HelpButton />
+
+      {showProposals && (
+        <ProposalDrawer
+          proposals={snapshot.proposals}
+          memberCount={snapshot.memberCount}
+          onClose={() => setShowProposals(false)}
+        />
+      )}
 
       {inspectedAgent && (
         <CreatureInspector

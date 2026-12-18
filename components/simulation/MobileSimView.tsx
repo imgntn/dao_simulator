@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
@@ -10,7 +11,9 @@ import { CollapsiblePanel } from './panels/CollapsiblePanel';
 import { ThemeToggle } from './ThemeToggle';
 import { ShareButton } from './ShareButton';
 import { FeedbackButton } from './FeedbackForm';
-import type { AgentSnapshot } from '@/lib/browser/worker-protocol';
+import type { AgentSnapshot, ProposalSnapshot } from '@/lib/browser/worker-protocol';
+
+type MobileTab = 'overview' | 'metrics' | 'events' | 'controls';
 
 function formatNum(n: number): string {
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
@@ -37,27 +40,43 @@ function AgentSummary({ agents }: { agents: AgentSnapshot[] }) {
   );
 }
 
+function StatCard({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <div className="rounded-lg border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2.5 py-2 text-center">
+      <div className="text-[10px] uppercase tracking-wider text-[var(--sim-text-dim)]">{label}</div>
+      <div className={`text-sm font-mono font-semibold ${color ?? 'text-[var(--sim-text)]'}`}>{value}</div>
+    </div>
+  );
+}
+
+function ProposalRow({ proposal }: { proposal: ProposalSnapshot }) {
+  return (
+    <div className="flex items-center justify-between rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2.5 py-1.5 text-xs">
+      <div className="min-w-0 truncate">
+        <span className="font-mono text-[var(--sim-text)]">{proposal.type}</span>
+        <span className="ml-2 text-[10px] text-[var(--sim-text-dim)]">#{proposal.id.slice(0, 6)}</span>
+      </div>
+      <span className="ml-2 font-mono text-[10px] uppercase text-[var(--sim-accent)]">{proposal.status}</span>
+    </div>
+  );
+}
+
 export function MobileSimView() {
   const snapshot = useActiveSnapshot();
   const pathname = usePathname();
   const locale = pathname?.split('/')[1] || 'en';
+  const [tab, setTab] = useState<MobileTab>('overview');
 
   return (
-    <div data-sim-root className="flex flex-col min-h-screen bg-[var(--sim-bg)] text-[var(--sim-text)]">
+    <div data-sim-root className="flex flex-col min-h-screen bg-[var(--sim-bg)] text-[var(--sim-text)] pb-14">
       {/* Top bar */}
       <div className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--sim-border)] bg-[var(--sim-bg)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <Link
-            href={`/${locale}`}
-            className="text-xs font-medium text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
-          >
+          <Link href={`/${locale}`} className="text-xs font-medium text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]">
             ← Home
           </Link>
           <span className="text-sm font-semibold text-[var(--sim-text)]">Sanctum</span>
-          <Link
-            href={`/${locale}/health`}
-            className="text-[11px] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
-          >
+          <Link href={`/${locale}/health`} className="text-[11px] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]">
             Twins
           </Link>
         </div>
@@ -68,118 +87,88 @@ export function MobileSimView() {
         </div>
       </div>
 
-      {/* Desktop recommendation banner */}
-      <div className="mx-3 mt-3 rounded-lg border border-[var(--sim-border)] bg-[var(--sim-accent-bg)] px-3 py-2 text-center">
-        <p className="text-xs text-[var(--sim-accent)]">
-          For the full Sanctum scene, open on desktop
-        </p>
-      </div>
-
-      {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-3 mt-3">
-        {/* Controls */}
-        <ControlPanel showTransport />
-
-        {/* Live stats summary */}
-        {snapshot && (
-          <div className="grid grid-cols-3 gap-2">
-            <StatCard label="Step" value={String(snapshot.step)} />
-            <StatCard label="Members" value={String(snapshot.agents.length)} />
-            <StatCard label="Proposals" value={String(snapshot.proposals.length)} />
-            <StatCard
-              label="Treasury"
-              value={formatNum(snapshot.treasuryFunds)}
-            />
-            <StatCard
-              label="Token"
-              value={`$${snapshot.tokenPrice.toFixed(3)}`}
-              color={snapshot.tokenPrice >= 1 ? 'text-green-400' : 'text-red-400'}
-            />
-            <StatCard
-              label="Open"
-              value={String(snapshot.proposals.filter(p => p.status === 'open').length)}
-            />
-          </div>
+      {/* Tabbed content */}
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+        {tab === 'overview' && (
+          <>
+            <ControlPanel showTransport />
+            {snapshot && (
+              <div className="grid grid-cols-3 gap-2">
+                <StatCard label="Step" value={String(snapshot.step)} />
+                <StatCard label="Members" value={String(snapshot.agents.length)} />
+                <StatCard label="Proposals" value={String(snapshot.proposals.length)} />
+                <StatCard label="Treasury" value={formatNum(snapshot.treasuryFunds)} />
+                <StatCard
+                  label="Token"
+                  value={`$${snapshot.tokenPrice.toFixed(3)}`}
+                  color={snapshot.tokenPrice >= 1 ? 'text-green-400' : 'text-red-400'}
+                />
+                <StatCard label="Open" value={String(snapshot.openProposalCount)} />
+              </div>
+            )}
+            {snapshot && snapshot.proposals.length > 0 && (
+              <CollapsiblePanel id="mobile-proposals" title="Proposals">
+                <div className="space-y-1.5">
+                  {[...snapshot.proposals]
+                    .sort((a, b) => {
+                      if (a.status === 'open' && b.status !== 'open') return -1;
+                      if (b.status === 'open' && a.status !== 'open') return 1;
+                      return b.creationStep - a.creationStep;
+                    })
+                    .slice(0, 8)
+                    .map(p => (
+                      <ProposalRow key={p.id} proposal={p} />
+                    ))}
+                </div>
+              </CollapsiblePanel>
+            )}
+            {snapshot && (
+              <CollapsiblePanel id="mobile-agents" title={`Agents (${snapshot.agents.length})`}>
+                <AgentSummary agents={snapshot.agents} />
+              </CollapsiblePanel>
+            )}
+          </>
         )}
 
-        {/* Proposals list */}
-        {snapshot && snapshot.proposals.length > 0 && (
-          <CollapsiblePanel id="mobile-proposals" title="Proposals">
-            <div className="space-y-1.5">
-              {[...snapshot.proposals]
-                .sort((a, b) => {
-                  if (a.status === 'open' && b.status !== 'open') return -1;
-                  if (b.status === 'open' && a.status !== 'open') return 1;
-                  return b.creationStep - a.creationStep;
-                })
-                .slice(0, 8)
-                .map(p => (
-                  <ProposalRow key={p.id} proposal={p} />
-                ))}
-            </div>
-          </CollapsiblePanel>
-        )}
-
-        {/* Metrics */}
-        <CollapsiblePanel id="mobile-metrics" title="Metrics">
+        {tab === 'metrics' && (
           <div className="metrics-grid-container">
             <MetricsDashboard />
           </div>
-        </CollapsiblePanel>
-
-        {/* Agent breakdown */}
-        {snapshot && (
-          <CollapsiblePanel id="mobile-agents" title={`Agents (${snapshot.agents.length})`}>
-            <AgentSummary agents={snapshot.agents} />
-          </CollapsiblePanel>
         )}
 
-        {/* Event feed */}
-        <CollapsiblePanel id="mobile-events" title="Events">
-          <EventFeed />
-        </CollapsiblePanel>
+        {tab === 'events' && <EventFeed />}
+
+        {tab === 'controls' && <ControlPanel showTransport />}
       </div>
-    </div>
-  );
-}
 
-function StatCard({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <div className="rounded-lg border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2.5 py-2 text-center">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--sim-text-muted)]">{label}</div>
-      <div className={`mt-0.5 font-mono text-sm font-bold ${color ?? 'text-[var(--sim-text)]'}`}>{value}</div>
-    </div>
-  );
-}
-
-const STATUS_COLORS: Record<string, string> = {
-  open: 'text-cyan-400 border-cyan-400/30',
-  approved: 'text-green-400 border-green-400/30',
-  rejected: 'text-red-400 border-red-400/30',
-  expired: 'text-[var(--sim-text-muted)] border-[var(--sim-border)]',
-};
-
-function ProposalRow({ proposal }: { proposal: { id: string; type: string; status: string; votesFor: number; votesAgainst: number; creationStep: number } }) {
-  const total = proposal.votesFor + proposal.votesAgainst;
-  const forPct = total > 0 ? (proposal.votesFor / total) * 100 : 0;
-  const statusStyle = STATUS_COLORS[proposal.status] ?? STATUS_COLORS.expired;
-
-  return (
-    <div className={`flex items-center gap-2 rounded-lg border bg-[var(--sim-surface)] px-2.5 py-2 text-xs ${statusStyle.split(' ')[1]}`}>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between">
-          <span className="font-medium text-[var(--sim-text)] truncate">{proposal.type}</span>
-          <span className={`text-[10px] uppercase font-bold ${statusStyle.split(' ')[0]}`}>{proposal.status}</span>
-        </div>
-        {total > 0 && (
-          <div className="mt-1 flex items-center gap-2">
-            <div className="flex-1 h-1.5 rounded-full bg-red-400/30 overflow-hidden">
-              <div className="h-full bg-green-400 rounded-full" style={{ width: `${forPct}%` }} />
-            </div>
-            <span className="text-[10px] text-[var(--sim-text-muted)] font-mono">{proposal.votesFor}/{total}</span>
-          </div>
-        )}
-      </div>
+      {/* Sticky 4-tab bottom navigation */}
+      <nav
+        aria-label="Mobile simulator navigation"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-4 border-t border-[var(--sim-border)] bg-[var(--sim-surface)]/95 backdrop-blur-sm"
+      >
+        {(
+          [
+            { id: 'overview', label: 'Overview' },
+            { id: 'metrics', label: 'Metrics' },
+            { id: 'events', label: 'Events' },
+            { id: 'controls', label: 'Controls' },
+          ] as Array<{ id: MobileTab; label: string }>
+        ).map(item => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            aria-current={tab === item.id ? 'page' : undefined}
+            className={`py-2.5 text-xs font-medium transition-colors ${
+              tab === item.id
+                ? 'text-[var(--sim-accent)] border-t-2 border-[var(--sim-accent)]'
+                : 'text-[var(--sim-text-muted)]'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

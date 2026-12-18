@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DAOCity } from '@/lib/engine/dao-city';
 import { DEFAULT_CITY_CONFIG } from '@/lib/types/dao-city';
+import { setSeed } from '@/lib/utils/random';
 import { noStoreHeaders } from '@/lib/utils/http-safety';
 
 export const runtime = 'nodejs';
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
   const seed = Number.isFinite(body.seed) ? Math.floor(body.seed!) : 42;
 
   try {
+    setSeed(seed);
     const city = new DAOCity({
       ...DEFAULT_CITY_CONFIG,
       bridgesEnabled: true,

@@ -9,4 +9,12 @@ const child = spawn(process.execPath, args, {
   stdio: 'inherit',
   shell: false,
 });
-child.on('exit', (code) => process.exit(code ?? 0));
+
+child.on('error', (err) => {
+  console.error('[build] spawn failed:', err);
+  process.exit(1);
+});
+
+child.on('close', (code) => {
+  process.exit(code ?? 0);
+});

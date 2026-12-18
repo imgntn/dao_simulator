@@ -3,6 +3,36 @@ import { noStoreHeaders } from '@/lib/utils/http-safety';
 
 export const runtime = 'nodejs';
 
+let cachedHealth: { checkedAt: number; available: boolean; model: string } | null = null;
+
+/**
+ * Lightweight cached Ollama health check for UI status badge.
+ */
+export async function GET() {
+  const ollamaBase = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
+  const model = process.env.OLLAMA_NARRATOR_MODEL || 'llama3.2:latest';
+  const now = Date.now();
+  if (cachedHealth && now - cachedHealth.checkedAt < 30_000) {
+    return NextResponse.json(
+      { available: cachedHealth.available, model: cachedHealth.model },
+      { headers: noStoreHeaders() }
+    );
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
+  try {
+    const res = await fetch(`${ollamaBase}/api/tags`, { signal: controller.signal });
+    const available = res.ok;
+    cachedHealth = { checkedAt: now, available, model };
+    return NextResponse.json({ available, model }, { headers: noStoreHeaders() });
+  } catch {
+    cachedHealth = { checkedAt: now, available: false, model };
+    return NextResponse.json({ available: false, model }, { headers: noStoreHeaders() });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 interface NarrateEvent {
   step: number;
   type: string;

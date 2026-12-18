@@ -72,6 +72,20 @@ export function EventFeed({ className = '' }: Props) {
   const [paused, setPaused] = useState(false);
   const [aiDispatch, setAiDispatch] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [ollamaOnline, setOllamaOnline] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/llm/narrate')
+      .then(r => r.json())
+      .then((d: { available?: boolean }) => {
+        if (active) setOllamaOnline(Boolean(d.available));
+      })
+      .catch(() => {
+        if (active) setOllamaOnline(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const requestAiDispatch = async () => {
     const state = useSimulationStore.getState();
@@ -167,7 +181,7 @@ export function EventFeed({ className = '' }: Props) {
           title="Summarize recent events with local Ollama AI Reporter"
           className="px-2 py-0.5 rounded text-[10px] font-mono uppercase transition-colors border border-purple-500/40 text-purple-300 hover:bg-purple-500/20 disabled:opacity-40"
         >
-          {aiLoading ? '…' : 'AI Dispatch'}
+          <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${ollamaOnline ? 'bg-emerald-400' : 'bg-zinc-500'}`} />{aiLoading ? '…' : 'AI Dispatch'}
         </button>
         <button
           onClick={() => setPaused(!paused)}
