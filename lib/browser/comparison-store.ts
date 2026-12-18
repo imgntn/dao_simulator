@@ -7,6 +7,7 @@ import type {
   WorkerOutMessage,
 } from './worker-protocol';
 import type { CalibrationProfile } from '../digital-twins/calibration-loader';
+import { createSimWorker, createSnapshotBatcher } from './worker-client';
 
 export type ComparisonStatus = 'idle' | 'initializing' | 'running' | 'paused' | 'error';
 
@@ -40,16 +41,8 @@ function compactOldSnapshot(snap: SimulationSnapshot): SimulationSnapshot {
 }
 
 export const useComparisonStore = create<ComparisonState>((set, get) => {
-  let pendingSnapshots: SimulationSnapshot[] = [];
-  let rafId: number | null = null;
-
-  const flushSnapshots = () => {
-    rafId = null;
-    if (pendingSnapshots.length === 0) return;
-    const batch = pendingSnapshots;
-    pendingSnapshots = [];
+  const batcher = createSnapshotBatcher((batch) => {
     if (get().status === 'initializing') return;
-
     set(prev => {
       const nextHistory = [...prev.history, ...batch];
       if (nextHistory.length > MAX_HISTORY) {
@@ -64,15 +57,7 @@ export const useComparisonStore = create<ComparisonState>((set, get) => {
         history: nextHistory,
       };
     });
-  };
-
-  const clearPending = () => {
-    pendingSnapshots = [];
-    if (rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-  };
+  });
 
   return {
     status: 'idle',
@@ -92,56 +77,44 @@ export const useComparisonStore = create<ComparisonState>((set, get) => {
     initialize: (config, calibrationProfiles, marketData) => {
       const state = get();
       if (state.worker) state.worker.terminate();
-      clearPending();
+      batcher.clear();
 
       set({ status: 'initializing', config, history: [], snapshot: null, error: null });
 
-      const worker = new Worker(
-        new URL('./simulation-worker.ts', import.meta.url),
-        { type: 'module' }
-      );
-
-      worker.onmessage = (event: MessageEvent<WorkerOutMessage>) => {
-        const msg = event.data;
-        switch (msg.type) {
-          case 'ready':
-            worker.postMessage({
-              type: 'init',
-              config: get().config,
-              calibrationProfiles,
-              marketData,
-            });
-            break;
-          case 'initialized':
-            clearPending();
-            set({ status: 'paused' });
-            break;
-          case 'stepComplete':
-            if (get().status === 'initializing') break;
-            pendingSnapshots.push(msg.snapshot);
-            if (rafId === null) {
-              if (typeof requestAnimationFrame !== 'undefined') {
-                rafId = requestAnimationFrame(flushSnapshots);
-              } else {
-                flushSnapshots();
-              }
-            }
-            break;
-          case 'error':
-            clearPending();
-            set({ status: 'error', error: msg.message });
-            break;
-          case 'disposed':
-            clearPending();
-            set({ status: 'idle', worker: null });
-            break;
+      const worker = createSimWorker(
+        (msg: WorkerOutMessage) => {
+          switch (msg.type) {
+            case 'ready':
+              worker.postMessage({
+                type: 'init',
+                config: get().config,
+                calibrationProfiles,
+                marketData,
+              });
+              break;
+            case 'initialized':
+              batcher.clear();
+              set({ status: 'paused' });
+              break;
+            case 'stepComplete':
+              if (get().status === 'initializing') break;
+              batcher.push(msg.snapshot);
+              break;
+            case 'error':
+              batcher.clear();
+              set({ status: 'error', error: msg.message });
+              break;
+            case 'disposed':
+              batcher.clear();
+              set({ status: 'idle', worker: null });
+              break;
+          }
+        },
+        (errMsg) => {
+          batcher.clear();
+          set({ status: 'error', error: errMsg });
         }
-      };
-
-      worker.onerror = (event) => {
-        clearPending();
-        set({ status: 'error', error: event.message || 'Comparison worker crashed' });
-      };
+      );
 
       set({ worker });
     },
@@ -173,7 +146,7 @@ export const useComparisonStore = create<ComparisonState>((set, get) => {
     reset: (config) => {
       const { worker } = get();
       if (!worker) return;
-      clearPending();
+      batcher.clear();
       set({ status: 'initializing', history: [], snapshot: null, error: null, config });
       worker.postMessage({ type: 'reset', config });
     },
@@ -184,7 +157,7 @@ export const useComparisonStore = create<ComparisonState>((set, get) => {
 
     dispose: () => {
       const { worker } = get();
-      clearPending();
+      batcher.clear();
       if (worker) {
         worker.postMessage({ type: 'dispose' });
         worker.terminate();

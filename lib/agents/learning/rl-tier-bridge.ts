@@ -1,13 +1,23 @@
 import { DQNMixin, type DQNConfig } from './dqn-mixin';
+import { PolicyGradientMixin } from './policy-gradient';
+import { HierarchicalRLMixin } from './hierarchical-rl';
+import { OpponentModel } from './opponent-model';
+import { SharedLearningCoordinator } from './shared-learning';
 
 export type RLTierMode = 'tabular' | 'dqn';
 
 /**
- * Bridge connecting Tier 3 Deep Q-Network (DQN) into DAOSimulation when
- * `rl_tier: 'dqn'` is selected. Uses a compact 6-feature continuous state
- * (price ratio, treasury ratio, gini, participation, optimism, token share)
- * and 3 discrete governance/market actions.
+ * Unified Tier 3 RL entry point bridging DQN, Policy Gradient, Hierarchical RL,
+ * Opponent Modeling, and Shared Experience pools into the engine.
  */
+export {
+  DQNMixin,
+  PolicyGradientMixin,
+  HierarchicalRLMixin,
+  OpponentModel,
+  SharedLearningCoordinator,
+};
+
 export function createDQNPolicyForAgent(
   overrides: Partial<DQNConfig> = {}
 ): DQNMixin {

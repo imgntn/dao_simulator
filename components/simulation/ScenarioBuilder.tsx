@@ -7,58 +7,7 @@ import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
 
 import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
 
-const CURATED_SCENARIOS: Array<{
-  id: string;
-  label: string;
-  desc: string;
-  patch: Partial<BrowserSimConfig>;
-}> = [
-  {
-    id: 'whale-capture',
-    label: 'Whale Capture Crisis',
-    desc: '6 governance whales vs. quadratic + 15% power cap defense',
-    patch: { daoId: 'generic', governanceRule: 'quadratic', numGovernanceWhales: 6, votePowerCapFraction: 0.15, governanceQuorumPercentage: 0.15, seed: 101 },
-  },
-  {
-    id: 'futarchy-lab',
-    label: 'Futarchy Lab (LMSR)',
-    desc: 'Prediction market YES/NO prices decide proposals',
-    patch: { daoId: 'generic', votingMechanism: 'futarchy', governanceRule: 'futarchy', forumEnabled: true, seed: 202 },
-  },
-  {
-    id: 'liquid-apathy',
-    label: 'Apathy + Liquid Rescue',
-    desc: 'High passive base with 3-hop decaying delegation',
-    patch: { daoId: 'generic', governanceRule: 'majority', numPassiveMembers: 24, numDelegators: 10, delegationMaxDepth: 3, delegationDecayPerHop: 0.15, seed: 303 },
-  },
-  {
-    id: 'black-swan-crunch',
-    label: 'Black Swan Crunch',
-    desc: 'Scheduled market crash + exploit shock test',
-    patch: {
-      daoId: 'aave',
-      useRealGovernance: true,
-      blackSwanEnabled: true,
-      scheduledBlackSwans: [
-        { step: 60, category: 'market_crash', severity: 0.7 },
-        { step: 140, category: 'exploit', severity: 0.8 },
-      ],
-      seed: 404,
-    },
-  },
-  {
-    id: 'governance-attack-drill',
-    label: 'Flash-Loan & Sybil Attack',
-    desc: 'Injects Sybil + Flash-Loan attackers against quadratic defense',
-    patch: { daoId: 'generic', governanceRule: 'quadratic', numSybilAttackers: 2, numFlashLoanAttackers: 1, governanceQuorumPercentage: 0.15, seed: 606 },
-  },
-  {
-    id: 'optimism-twin',
-    label: 'Optimism Bicameral',
-    desc: 'Real digital twin governance + adaptive RL agents',
-    patch: { daoId: 'optimism', useRealGovernance: true, learningEnabled: true, forumEnabled: true, seed: 505 },
-  },
-];
+import { SCENARIO_CATALOG as CURATED_SCENARIOS } from '@/lib/browser/scenario-catalog';
 
 const EVENT_CATEGORIES = [
   { value: 'exploit', label: 'Smart Contract Exploit', color: '#ef4444' },

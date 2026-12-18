@@ -2,6 +2,7 @@
 
 import Redis from 'ioredis';
 import { DAOSimulation } from '../engine/simulation';
+import { snapshotConfigToSimConfig } from '../config/config-mapper';
 import type {
   SimulationConfigSnapshot,
   DAOStateSnapshot,
@@ -386,22 +387,7 @@ export function rehydrateSimulation(snapshot: SimulationSnapshot | null): DAOSim
     return snapshot.simulation;
   }
 
-  const cfg = snapshot.config;
-  const simulation = new DAOSimulation(
-    cfg
-      ? {
-          num_developers: cfg.numDevelopers,
-          num_investors: cfg.numInvestors,
-          num_traders: cfg.numTraders,
-          governance_rule: cfg.governanceRule,
-          token_emission_rate: cfg.tokenEmissionRate,
-          token_burn_rate: cfg.tokenBurnRate,
-          staking_interest_rate: cfg.stakingInterestRate,
-          market_shock_frequency: cfg.marketShockFrequency,
-          seed: cfg.seed,
-        }
-      : {}
-  );
+  const simulation = new DAOSimulation(snapshotConfigToSimConfig(snapshot.config));
   simulation.currentStep = snapshot.step || 0;
 
   const daoState = snapshot.daoState;

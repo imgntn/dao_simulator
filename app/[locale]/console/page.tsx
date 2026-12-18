@@ -41,6 +41,14 @@ export default async function ConsolePage({
         <h1 className="text-3xl sm:text-4xl font-semibold text-[var(--text-heading)]">
           {m.console?.heading ?? 'Experiment Management'}
         </h1>
+        <div className="pt-1">
+          <Link
+            href={`/${locale}/simulate?tab=research`}
+            className="inline-flex items-center gap-1.5 rounded border border-[var(--border-default)] bg-[var(--surface-panel)] px-3 py-1.5 text-xs font-medium text-[var(--accent-teal)] hover:border-[var(--accent-teal)]"
+          >
+            Open Verified Evidence Workbench →
+          </Link>
+        </div>
         <p className="text-[var(--text-body)] max-w-2xl">
           {m.console?.description ?? 'Manage experiment runs, review results, generate reports, and update paper artifacts. All actions run locally and write logs to the results directory.'}
         </p>
