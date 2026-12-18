@@ -111,6 +111,9 @@ export function HelpOverlay({ onClose }: Props) {
               <Shortcut keys="1-5" action="Navigate to hall" />
               <Shortcut keys="Esc" action="Close dialog / exit time-travel" />
               <Shortcut keys="L" action="Jump to LIVE" />
+              <Shortcut keys="P" action="Toggle Proposals drawer" />
+              <Shortcut keys="D" action="Toggle Delegation streams" />
+              <Shortcut keys="Shift+P" action="Toggle Perf HUD" />
               <Shortcut keys="?" action="Toggle help" />
             </div>
           </Section>

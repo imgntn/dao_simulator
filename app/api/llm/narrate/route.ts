@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createRateLimiter, getClientIdentifier } from '@/lib/utils/rate-limit';
 import { noStoreHeaders } from '@/lib/utils/http-safety';
 
 export const runtime = 'nodejs';
+
+const narrateRateLimiter = createRateLimiter(30, 60_000, 'api-narrate');
 
 let cachedHealth: { checkedAt: number; available: boolean; model: string } | null = null;
 
@@ -54,6 +57,16 @@ interface NarrateRequestBody {
  * Gracefully degrades with { available: false } when local Ollama is offline.
  */
 export async function POST(request: NextRequest) {
+  const clientId = getClientIdentifier(request);
+  const limit = await narrateRateLimiter.check(clientId);
+  if (limit.limited) {
+    return NextResponse.json(
+      { available: false, error: 'Rate limit exceeded' },
+      { status: 429, headers: noStoreHeaders({ 'Retry-After': String(limit.retryAfter ?? 60) }) }
+    );
+  }
+  await narrateRateLimiter.record(clientId);
+
   const ollamaBase = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
   const model = process.env.OLLAMA_NARRATOR_MODEL || 'llama3.2:latest';
 

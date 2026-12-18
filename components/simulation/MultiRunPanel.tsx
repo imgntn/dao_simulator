@@ -23,6 +23,7 @@ export function MultiRunPanel() {
   const marketData = useSimulationStore(s => s.marketData);
   const [numRuns, setNumRuns] = useState(5);
   const [cityLoading, setCityLoading] = useState(false);
+  const [citySteps, setCitySteps] = useState(24);
   const [cityData, setCityData] = useState<{
     steps: number;
     interDAOProposals: number;
@@ -37,7 +38,7 @@ export function MultiRunPanel() {
       const res = await fetch('/api/simulation/city', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ steps: 24, seed: config.seed ?? 42 }),
+        body: JSON.stringify({ steps: citySteps, seed: config.seed ?? 42 }),
       });
       if (res.ok) {
         setCityData(await res.json());
@@ -45,7 +46,7 @@ export function MultiRunPanel() {
     } finally {
       setCityLoading(false);
     }
-  }, [cityLoading, config.seed]);
+  }, [cityLoading, citySteps, config.seed]);
   const { trackEvent } = useAnalytics();
 
   const handleStart = useCallback(() => {
@@ -163,14 +164,43 @@ export function MultiRunPanel() {
             <h4 className="text-xs font-semibold text-[var(--sim-text)]">Multi-DAO Ecosystem (DAOCity)</h4>
             <p className="text-[10px] text-[var(--sim-text-dim)]">3 federated DAOs with bridges &amp; inter-DAO proposals</p>
           </div>
-          <button
-            type="button"
-            onClick={runCityPreview}
-            disabled={cityLoading}
-            className="px-2.5 py-1 text-xs rounded bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text)] disabled:opacity-40"
-          >
-            {cityLoading ? 'Running…' : 'Run 3-DAO City'}
-          </button>
+          <div className="flex items-center gap-1.5">
+            {[12, 24, 48].map(s => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setCitySteps(s)}
+                className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${citySteps === s ? 'bg-[var(--sim-accent-bold)] text-white' : 'bg-[var(--sim-border)] text-[var(--sim-text-muted)]'}`}
+              >
+                {s}h
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={runCityPreview}
+              disabled={cityLoading}
+              className="px-2.5 py-1 text-xs rounded bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text)] disabled:opacity-40"
+            >
+              {cityLoading ? 'Running…' : 'Run 3-DAO City'}
+            </button>
+            {cityData && (
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([JSON.stringify(cityData, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `dao-city-${cityData.steps}h.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="px-2 py-1 text-[10px] font-mono rounded border border-[var(--sim-border)] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
+              >
+                JSON
+              </button>
+            )}
+          </div>
         </div>
         {cityData && (
           <div className="space-y-2">

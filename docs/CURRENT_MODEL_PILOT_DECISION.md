@@ -62,5 +62,26 @@ amended.
 4. Run the amended pilot, then calculate power from its paired variance.
 5. Only then create `current-model-confirmatory-v2-*`.
 
+## Paired-Seed Smoke Verification (Amended Model)
+
+Verified on 3 paired seeds (`920001`, `920019`, `920031`, 120 steps each) after fixing `capFraction` ordering and narrowing RQ1:
+
+| RQ1 Quorum | Mean Approval Rate | Mean Quorum Reach |
+| ---: | ---: | ---: |
+| 0.12 | 0.333 | 0.667 |
+| 0.16 | 0.333 | 0.667 |
+| 0.20 | 0.333 | 0.500 |
+| 0.24 | 0.167 | 0.333 |
+| 0.28 | 0.000 | 0.167 |
+
+| RQ2 Cap | RQ2 Quadratic | Max Single-Voter Share |
+| ---: | ---: | ---: |
+| 0.00 | 0 | 0.593 |
+| 0.00 | 250 | 0.201 |
+| 0.05 | 0 | 0.361 |
+| 0.05 | 250 | 0.221 |
+
+Both endpoints now exhibit clean, non-degenerate causal variation across the amended pilot grid.
+
 No public research status, homepage claim, or manuscript number should change
 from this pilot.

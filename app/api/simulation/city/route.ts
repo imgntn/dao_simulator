@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { DAOCity } from '@/lib/engine/dao-city';
 import { DEFAULT_CITY_CONFIG } from '@/lib/types/dao-city';
 import { setSeed } from '@/lib/utils/random';
+import { createRateLimiter, getClientIdentifier } from '@/lib/utils/rate-limit';
 import { noStoreHeaders } from '@/lib/utils/http-safety';
 
 export const runtime = 'nodejs';
+
+const cityRateLimiter = createRateLimiter(20, 60_000, 'api-city');
 
 /**
  * Lightweight Multi-DAO Ecosystem (`DAOCity`) simulation preview endpoint.
@@ -12,6 +15,16 @@ export const runtime = 'nodejs';
  * per-DAO treasury, governance, and inter-DAO collaboration summaries.
  */
 export async function POST(request: NextRequest) {
+  const clientId = getClientIdentifier(request);
+  const limit = await cityRateLimiter.check(clientId);
+  if (limit.limited) {
+    return NextResponse.json(
+      { error: 'Rate limit exceeded. Try again shortly.' },
+      { status: 429, headers: noStoreHeaders({ 'Retry-After': String(limit.retryAfter ?? 60) }) }
+    );
+  }
+  await cityRateLimiter.record(clientId);
+
   let body: { steps?: number; seed?: number } = {};
   try {
     body = (await request.json()) as { steps?: number; seed?: number };

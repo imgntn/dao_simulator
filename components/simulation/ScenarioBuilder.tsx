@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { useComparisonStore } from '@/lib/browser/comparison-store';
 import { useAnalytics } from '@/components/analytics/AnalyticsProvider';
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
 
@@ -67,15 +68,35 @@ export function ScenarioBuilder() {
         </div>
         <div className="grid grid-cols-1 gap-1">
           {CURATED_SCENARIOS.map(sc => (
-            <button
+            <div
               key={sc.id}
-              type="button"
-              onClick={() => applyCurated(sc.patch)}
-              className="text-left rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] hover:border-[var(--sim-accent)] px-2.5 py-1.5 transition-colors"
+              className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] hover:border-[var(--sim-accent)] px-2.5 py-1.5 transition-colors flex items-center justify-between gap-2"
             >
-              <div className="text-[11px] font-medium text-[var(--sim-text)]">{sc.label}</div>
-              <div className="text-[10px] text-[var(--sim-text-dim)]">{sc.desc}</div>
-            </button>
+              <button
+                type="button"
+                onClick={() => applyCurated(sc.patch)}
+                className="text-left flex-1 min-w-0"
+              >
+                <div className="text-[11px] font-medium text-[var(--sim-text)]">{sc.label}</div>
+                <div className="text-[10px] text-[var(--sim-text-dim)] truncate">{sc.desc}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  applyCurated(sc.patch);
+                  useComparisonStore.getState().updateConfig({
+                    ...config,
+                    daoId: sc.patch.daoId ?? config.daoId,
+                    seed: sc.patch.seed ?? config.seed ?? 42,
+                    governanceRule: 'majority',
+                  });
+                }}
+                title="Load drill and prepare matched-seed Majority baseline in Compare tab"
+                className="shrink-0 rounded border border-[var(--sim-border)] px-1.5 py-0.5 text-[9px] font-mono text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)] hover:border-[var(--sim-accent)]"
+              >
+                vs Base
+              </button>
+            </div>
           ))}
         </div>
       </div>

@@ -1816,6 +1816,18 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
       setShowPerfHud(v => !v);
       return;
     }
+    if ((event.key === 'p' || event.key === 'P') && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setShowProposals(v => !v);
+      return;
+    }
+    if ((event.key === 'd' || event.key === 'D') && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setShowDelegations(v => !v);
+      return;
+    }
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     const agents = snapshot.agents;
     if (agents.length === 0) return;

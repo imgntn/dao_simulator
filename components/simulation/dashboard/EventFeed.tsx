@@ -73,6 +73,8 @@ export function EventFeed({ className = '' }: Props) {
   const [aiDispatch, setAiDispatch] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [ollamaOnline, setOllamaOnline] = useState<boolean | null>(null);
+  const [autoDispatch, setAutoDispatch] = useState(false);
+  const lastAutoDispatchStep = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -128,6 +130,14 @@ export function EventFeed({ className = '' }: Props) {
 
   const displayEvents = paused ? frozenEvents.current : events;
 
+  useEffect(() => {
+    if (!autoDispatch || !ollamaOnline || !snapshot) return;
+    if (snapshot.step > 0 && snapshot.step - lastAutoDispatchStep.current >= 25) {
+      lastAutoDispatchStep.current = snapshot.step;
+      void requestAiDispatch();
+    }
+  });
+
   const filtered = useMemo(() => {
     return displayEvents
       .filter(evt => {
@@ -174,6 +184,17 @@ export function EventFeed({ className = '' }: Props) {
           </button>
         ))}
         <div className="flex-1" />
+        {ollamaOnline && (
+          <label className="flex items-center gap-1 text-[10px] font-mono text-purple-300/80 cursor-pointer" title="Automatically generate AI Dispatch every 25 steps">
+            <input
+              type="checkbox"
+              checked={autoDispatch}
+              onChange={e => setAutoDispatch(e.target.checked)}
+              className="rounded"
+            />
+            Auto
+          </label>
+        )}
         <button
           type="button"
           onClick={requestAiDispatch}

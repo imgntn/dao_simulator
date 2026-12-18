@@ -96,12 +96,29 @@ export default async function ResultPage({
     }
   }
 
+  let summaryMetrics: Array<[string, string]> = [];
+  const summaryPath = path.join(resultDir, 'summary.json');
+  if (fs.existsSync(summaryPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(summaryPath, 'utf8')) as Record<string, unknown>;
+      summaryMetrics = Object.entries(parsed)
+        .filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+        .slice(0, 12)
+        .map(([k, v]) => [k, typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : String(v)]);
+    } catch {
+      summaryMetrics = [];
+    }
+  }
+
   return (
     <PageShell variant="console" locale={locale}>
       <header className="space-y-2">
         <div className="flex flex-wrap gap-3 text-sm">
           <Link href={`/${locale}`} className="text-[var(--accent-gold)] hover:text-[var(--accent-teal)]">
             {m.results?.backToHome ?? 'Back to home'}
+          </Link>
+          <Link href={`/${locale}/simulate?tab=research`} className="text-[var(--accent-teal)] hover:text-[var(--accent-teal-hover)]">
+            Evidence Workbench
           </Link>
           <Link href={`/${locale}/console`} className="text-[var(--accent-teal)] hover:text-[var(--accent-teal-hover)]">
             {m.results?.backToConsole ?? 'Back to console'}
@@ -111,6 +128,20 @@ export default async function ResultPage({
           {m.results?.heading ?? 'Results'}: {name}
         </h1>
       </header>
+
+      {summaryMetrics.length > 0 && (
+        <section className="mt-6 rounded-lg border border-[var(--border-default)] bg-[var(--surface-panel)] p-4">
+          <h2 className="text-lg font-semibold text-[var(--text-heading)] mb-3">Summary Metrics</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            {summaryMetrics.map(([key, val]) => (
+              <div key={key} className="rounded border border-[var(--border-default)] bg-[var(--surface-warm)] px-3 py-2">
+                <div className="text-[10px] uppercase tracking-wider text-[var(--text-faint)] truncate">{key}</div>
+                <div className="mt-0.5 font-mono text-sm text-[var(--text-heading)] truncate">{val}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mt-8 rounded-lg border border-[var(--border-default)] bg-[var(--surface-panel)] p-4">
         <h2 className="text-lg font-semibold text-[var(--text-heading)]">
