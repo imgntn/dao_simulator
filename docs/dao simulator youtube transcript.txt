@@ -1,0 +1,940 @@
+Intro
+0:02
+foreign ation on the Pod today we are talking
+0:08
+about an AI Dow simulator I feel like it's the ultimate nerd snipe this is one
+0:13
+of the coolest episodes that we've done my guest today is James who is an artist and programmer has worked for
+0:20
+various startups and agencies building software and experiences in the past we connected because of his interest in
+0:25
+complex systems and how agent-based modeling endows could intersect so
+0:30
+basically at a high level this episode is about a dow governance simulator that
+0:36
+James has built basically what if you took a hundred different uh AIS and you
+0:41
+gave them tokens and you gave them a governance Forum to argue in what kind of things would you learn about dial
+0:47
+governance from that so really interesting design space that connects a
+0:52
+lot of the recent Trends around llms and artificial intelligence with the things that we breathe every day which is Dao's
+1:00
+web 3 decentralized governance and protocols so in this space we often talk
+1:05
+about how we're speed running the history of coordination and of Finance we could speed run it even faster if we
+1:11
+set forward a bunch of AIS to go argue in our governance forums and find the optimal
+1:16
+parameters for dial coordination so that we don't have to do it ourselves so really interesting design space and uh
+1:24
+James and I have been connected for three to six months sort of nerding out on these ideas and James is actually
+1:29
+building a code base that's helping to explore some of these ideas so coordination I think this is a really
+1:35
+fun episode that combines some of the latest thinking on AI and Dows and if we are successful we will be speed running
+1:43
+the design space of what's possible in dial coordination using AIS which wow the future is here it's just so cool so
+1:50
+coordination without further Ado I give you James enjoy ballet Dao is an open Global Collective working to
+1:56
+finance and democratize the governance of synthetic biology Technologies to protect the future of our planet
+2:01
+research and progress into synthetic biology is critically constrained by the world of nation-state regulations and
+2:08
+bureaucracy from middlemen but the potential that synthetic biology has for the world is massive it can produce a
+2:13
+world in total harmony with nature we can grow stuff using cells like software it's awesome and the best part is we no
+2:20
+longer have to pull carbon out of the ground to grow and maintain civilization don't you think we should be funding
+2:25
+this Valley Dow does and that's what they're here to do to try and make the solar Punk World of Tomorrow a reality
+2:31
+today so join Valley Dao right now and save the planet at valleydow.bio
+2:37
+what's up James hey how are you Kevin I'm pretty good I'm excited to get weird
+2:42
+you ready to get weird yeah same I'm I've been looking forward to our conversation since we first met a couple
+2:47
+months ago yeah same so um basically
+DAO Simulator
+2:53
+uh maybe maybe a good jumping off point would be for you to tell us what you've been building this Dow simulator
+2:59
+uh sure so I've been working on an agent-based model and an agent-based
+3:05
+model is a computer program where you can um code a bunch of I don't want to use
+3:12
+the word in the definition so instead of Agents I'll say like characters you can think of them like characters in a video game uh and you give them roles and
+3:21
+rules of how they should behave and then you run uh time through the simulation so there's a bunch of time steps and
+3:27
+every step these agents make different decisions about what they should do based on the rules that you've given them and
+3:34
+um the situation that I've decided to put these characters in is that they're all members of uh decentralized
+3:40
+autonomous organization so um the Dow members are represented by different agent classes and they can
+3:46
+create proposals vote on them invest in projects a bunch of other activities and
+3:53
+the simulation also incorporates treasury management token pricing Revenue distribute kind of things that
+4:00
+happen at the level of the Dao itself which is one agent and then at the level
+4:06
+of the individual dial members who are your investors and delegators uh and Developers
+4:13
+yeah I just think it's so cool and I can't wait to unfur all the possibility space here so um I think the reason that
+4:20
+you and I got connected was that in on February 2nd I wrote this post on the
+4:26
+super modular Community Forum um about a dow AI governance simulation toolkit uh which I call dags just to try
+4:34
+to meme it but um so basically what I wrote was we could build an AI Dow toolkit where I could spin up 100
+4:40
+different AIS give them all tokens and set each AI to maximize their token balances give them a governance Forum to
+4:46
+argue in and let them vote on Snapshot and tally and I want to run like 10 000
+4:51
+different AI dials with slightly different starting conditions and like parameters for the agents like they're
+4:56
+friendly or adversarial and see how those dowels evolve differently so basically we're doing a parameter sweep
+5:03
+on governance Frameworks and then you can start to like introduce different rules to governance or like maybe you
+5:09
+introduce quadratic funding to the Dow and you see how that affects the agent's behavior and
+5:16
+um and like once you've done a like this this sweep of different setups you could find Optimal governance setups across
+5:23
+the design space of governance and and like to me that's the exciting idea here is that
+5:28
+um instead of my friends having to argue in the governance Forum over what's what in their Dow what if we could have a
+5:34
+bunch of AIS simulate that and then find the optimal governance setups and for our human dials actually set up our
+5:41
+human dials that way so that that was so I wrote this post and that you and I got connected and and just sort of nerded
+5:48
+out from there and and I'm just real I I guess that's that's a to give the the
+5:53
+reader the backstory of how we got connected but B just this design space feels like it's so exciting to me and um
+6:00
+you know I'd be curious maybe to volley back to you what what got you excited about this design space
+6:05
+um I you know I I think I had almost the exact same realization as you which is
+6:11
+that there's actually very little data about this space and that generating it
+6:17
+um takes time and money and real people's lives and running experiments on actual people in a dow can be very
+6:24
+painful for those people and um discovering discovering whether you
+6:30
+know um a certain kind of voting system or you know uh penalties or rewards for
+6:36
+behaving different ways inside of the Dow or its structure itself how many members whether you have a native token
+6:42
+these are things that are not easily changed right so if you want to test you know how your Dow would run
+6:48
+um with its own token or not that's quite hard to do um so
+6:55
+I also think that this opportunity to explore that design space I love that you call it a hyper parameter sweep the
+7:02
+like technical term and uh some of the Python I'm using called the batch running but absolutely same thing you
+7:07
+want you want to see you know um in The Matrix of this choice and this choice that you could make how does it work
+7:13
+when you choose a and b how does it work can you choose a and C so on and so forth
+7:18
+um and uh I think I think that maybe a little bit
+7:23
+unlike you I'm not so certain that we will be able to find those perfect
+7:29
+um you know uh platonic ideals of what a dow should be I think that a lot of that will depend on what your particular you
+7:36
+know goals are um and that's because
+7:43
+um the agent-based models are typically um they're a source for generating synthetic data so you know we're
+7:50
+modeling a system it's not the real system um it's not going to necessarily have predictive properties but that is sort
+7:57
+of um a really fun thing to work on is like where do you put the slider as far
+8:03
+as how synthetic is our data you mentioned perhaps um letting your agents
+8:08
+discuss things on a forum well do you model that Forum to just be as simple like somebody left a positive negative
+8:15
+comment do you maybe build it out more fully so that the agents can talk to each other with llms or do you actually
+8:22
+plug it into a real forum and let your agents make posts and interact with real people I think what you decide to do for
+8:30
+that will depend um on what your goals are but it's just exciting to be able to to
+8:37
+change those things I've seen uh Dows try to do these and um uh people make
+8:43
+these big decisions with you know hundreds of millions of dollars under management with almost no
+8:48
+insight into it um so I'm just hoping you know even if a tool like this isn't
+8:54
+entirely predictive I'm hoping that it'll at least give people some insight and help them have a better decision
+9:00
+making sure yeah yeah totally I mean I can imagine a future in which you know
+9:06
+say I'm on the governance or the steward council at Dow X
+9:11
+um we could we could I'm imagining a future in which this tool is
+9:16
+um available and you can ingest the the parameters of the setup of the Dow
+9:22
+um and maybe ingest The Forum posts that have been on the Dow and and that sets the starting conditions in the Dow
+9:27
+governance framework um to be localized to whatever Dow X
+9:33
+values and cultural norms and setup is maybe you could expl instead of sweeping
+9:38
+the entire parameter space you could you could sort of sweep the space around it and say you know what would happen if we
+9:44
+cut our proposal threshold in Pat in half or if we changed our culture such that people were 20 friendlier or we
+9:51
+introduced quadratic funding or something like that um to me that's where it gets really interesting and and and yeah you know
+9:57
+maybe it's not completely predictive but it it is an interesting way of of simulating Dow governance changes before
+10:03
+you just YOLO make them uh live right I think you bring up a great point that
+10:09
+there could be kind of two different users or different times somebody might be trying to use this one is you've got
+10:15
+to Dow it exists you're thinking about making a change in that case like yeah it's very hard to change the uh ship if
+10:22
+it's already underway um but maybe people thinking about setting up new dials I think that's a situation where your entire hyper
+10:29
+parameter sweep would be would be pretty interesting yeah totally
+Agent Based Model Breakdown
+10:34
+um well so can you tell us take us into what you uh what you built so for the listeners if you click into the GitHub
+10:42
+um you can see this code that that James has put together around the Dow simulation framework and I'm looking at
+10:48
+the readme now so so take us on a deep dive of what you build for sure um so agent-based models you can build
+10:55
+in a variety of Frameworks um the one that I had used previously was called net logo that's a big one
+11:02
+people learn when they are starting agent-based modelings but it's based on uh the jvm on Java so it's not as like
+11:10
+interoperable as you'd like so for this project I use um a different agent-based modeling
+11:16
+framework this one's based in Python it's called Mesa um which is great you want to be in
+11:21
+Python that's where all the cool um machine learning stuff and generative
+11:27
+things are happening so being able to be in Python and plug in um is super exciting
+11:32
+um so I've built agent-based models before um but maybe not one quite this big or
+11:38
+complex so um I started with just sort of a base class of like a Dao member you know what
+11:45
+does everybody need to do um they vote they comment on proposals they hold tokens and they have a
+11:52
+reputation um even some of these base assumptions like you're already making choices for
+11:57
+the Dow right like there's a reputation right we're keeping track of it with points like already I can think of a ton
+12:03
+of different ways to keep track of reputation um it can be kind of paralyzing because you want to give people you know every
+12:09
+option um but you do just have to make a couple arbitrary choices to get started and then hopefully leave in some levers so
+12:16
+you can come back and tweak that stuff later um and so from the dial member I um you
+12:23
+know thought about some other roles um of people in Dows and the things they might do so we have
+12:30
+um like developers who um you know be brought in to like build and maintain projects
+12:37
+um investors invest in proposals and projects um I've even modeled like passive members
+12:43
+people who like hold tokens um and they might vote but they're not really like getting involved in projects
+12:49
+and stuff and um The Proposal creators who create and submit proposals Regulators ensure
+12:56
+compliance with external regulations and requirements service service providers that's similar to a developer but it
+13:02
+might be like an external developer or if you need something translated
+13:07
+um and I also have validators uh arbitrators delegators
+13:14
+um you know looking at this list I think going back if I was starting over I look
+13:20
+at this and I think to myself like people often hold multiple roles in a dow so this is one of those like base
+13:26
+assumptions like does everybody fall neatly into one class of like I'm an
+13:32
+arbitrator or I'm a developer maybe people's roles change and this model doesn't quite account for that yet or
+13:38
+maybe people hold multiple roles um so starting with it's got about 10
+13:44
+different classes and all the roles or individual roles
+13:50
+once you start running the model it'll be interesting because your developers are going to like develop they're not going to be investing in things but I
+13:55
+think in the real world somebody can be both an investor and a developer so I see some potential for that growing out
+14:01
+later um so if go ahead oh sorry I mean to interrupt
+Complex Systems Meta Commentary
+14:07
+um I was going to say like in a way um we're getting into some of the fundamental trade-offs when it comes to
+14:13
+modeling complex systems of which all economies and social systems are uh it's
+14:20
+just it's really hard when you've got these agent-based systems and they're intelligent agents to make uh productive
+14:25
+assumptions about who is what and in what ways they behave and um I think
+14:30
+that's kind of one of the challenges here is having the right level of abstraction that's not true reductionist
+14:36
+uh with each of these and you know I know from my experience working with say say git coin dial which you know I'm now
+14:42
+disaffiliated from but I've watched it from the outside is that you know some of the people who are Services providers
+14:48
+are also proposal creators are also developers or also delegators and you
+14:54
+know you're you're almost like overloading a super class at that point with different Behavior types
+14:59
+um so yeah just a meta commentary about complex systems there um and a totally valid one and
+15:06
+one that makes me rise it's important to point out that these agents sort of out
+15:11
+of the box they're not AI if they have like rules they're responding to conditions you're saying you know if
+15:18
+um token price is more than x do this if it's less than x do do that
+15:24
+um so in that sense like out of the box they're not very intelligent what is great about being in this environment
+15:31
+and actually all of the cool complex system stuff happening lately is that
+15:36
+um yeah your agents can actually be plugged into these systems like
+15:43
+um generative AI for creating those
+15:48
+behaviors you could generate you know 200 different behaviors and plug those in and have the agents pick from those
+15:54
+or you could plug in reinforcement learning and give your agents A you know reward function and so they could
+16:01
+actually change their behaviors on that or um you know let them be self-reflexive
+16:06
+and actually modify their behavior while it's running this simulation is not
+16:11
+there yet but that is why I built it in Python and so that we have the potential every time you call a step on an agent
+16:18
+that's how it works as a Time step but when we step the developer we don't just have to have them you know do the rules
+16:24
+that we wrote at the beginning of the simulation if we've plugged in the ability for them to generate new
+16:30
+strategies try them out kill the ones that don't work and ride with the ones that do
+16:35
+yeah then stuff's gonna get weird then then we're going to see some stuff in that hyper parameter space that like we
+16:40
+didn't even know existed because they're going to be creating new parameters as they go so um
+16:47
+um but but level of abstraction is a huge problem with any kind of simulation
+16:53
+um and I don't have a great answer other than like you know on the one side you have like maybe a game and then on the
+16:59
+other side you have you know your your real data um I do no good
+17:07
+I was gonna say like you know what one of my sort of hunches about how web3 and AI are complementary is that I broadly
+17:14
+think that web3 in a way is about heuristics um and the heuristic that we're all traditionally trained on is like my bank
+17:21
+account balance I want my bank account balance to go up but in web 3 we now have like an internet native heuristic
+17:26
+which is my token balance um and then AIS are kind of about heuristic maximalization in a way which
+17:31
+is like how do I make the most intelligent strategy um to maximize that heuristic and so I I
+17:38
+applied to this project sort of the Insight was um if you give an llm or an AI a token
+17:44
+balance and you just say make number go up either your own token balance or the token balance against let's call it
+17:50
+ether usdc or something like that you would get all sorts of interesting behaviors but um you know just as a way
+17:57
+of creating the multi-agent system and and moving towards like more advanced reflexive behaviors versus rule-based
+18:04
+behaviors there's like a ladder up there in terms terms of of realism so
+18:09
+um yeah just the insight there was heuristics versus heuristic maximization I'm I'm kind of thinking that's
+18:15
+increasingly how Ai and web3 fit together do you think that um the Dow itself
+Can DAO's Have Programmable Goals?
+18:22
+could have you know a heuristic Beyond you know token go up do you think that
+18:28
+these organizations you know have clear enough missions or strong enough missions that it is
+18:33
+something you could embody in the actual you know sort of rules for example like
+18:39
+the dial could be set to maximize the token balances or it could be set to you know try to redistribute the most income
+18:46
+to its members and not care about having its own balance be high or it could just
+18:51
+try to survive um I can imagine a bunch of different sort of goals for the Dow itself
+18:58
+yeah yeah what does biology say in the network State book is that all of these Network states have their one
+19:03
+commandment which is the thing that they think is wrong with the world that their Network's trying to change and the toy
+19:09
+example he gives is like people think that we should be eating keto and so
+19:14
+like there'll be like a keto Network State um you know the one that I'm more familiar with is is get coin and their
+19:20
+their mission is to fund what matters so basically to create coordination tools that fund what matters and and you know
+19:26
+you kind of get into like AI alignment here because the token balance will be expressed programmatically on chain but
+19:32
+then the mission can only be expressed socially and it's almost like memetic social reflexive Dynamics versus token
+19:39
+economic reflexive Dynamics how do you create a strange attractor that aligns both of those things as opposed to
+19:46
+creating opposed like ones that won't hold together um so so yeah uh I think that you want
+19:52
+to have you you probably have dials that have a one commandment that's strong and you have dials that have no one
+19:58
+commandment or a weak one commandment and the Agents walk differently uh based
+20:03
+off of that yeah um that makes sense to me um yeah I
+20:09
+could imagine if forget client for example um you would want it to try to maximize
+20:14
+its number of projects and then you'd build in some sort of rating for the impactfulness of projects and have it
+20:20
+try to you know maximize that as well um I think that's that's gonna be super
+20:25
+cool once you get that up and running I think most people are trying to maximize for coins alone and then I love the idea
+20:30
+of being able to balance between that like maybe we're you know 80 Mission driven but 20 you know coin driven I
+20:37
+don't think it's a total either or you can kind of mix between those well obviously like something maybe a meta
+20:44
+commentary is on the boundary conditions of the of the the agent based system
+20:50
+because I know say you were trying to model maker down uh their primary product is a stable coin called die and
+20:57
+mkr is a secondary token which you can invest in uh or you know purchase that
+21:03
+helps create the stability of dye and and allows you to set the parameters on
+21:08
+the system and then you've got the governance Forums on top of that and you can agent-based model all of those
+21:14
+things um you know I suppose given an ebm and in this toolkit but in a way you can't
+21:20
+even model the market success of that dial without um
+21:28
+if you have a simulation that'll simulate a dial that good why don't you just simulate the whole stock market and
+21:33
+call it a day right yeah so um yeah feature request James can we just simulate all of web3 uh is I think the
+21:40
+ultimate scope Creek above all of this uh absolutely
+21:45
+with enough computing power uh I I'm sure that someone could but I can pick
+Running An EVM Inside?
+21:52
+up on something you said right there I thought was super interesting um you mentioned maybe running an evm
+21:58
+inside of it and that hadn't occurred to me is that like so this developer agent that we're making you actually could
+22:04
+like set it up so they had an evm that it had access to and maybe you give it
+22:09
+an llm and you'd let it write code of some kind I find that very interesting
+22:15
+the idea of actually like um having some agents that can run some solidity code because that is what
+22:22
+people at these Dows are doing ultimately so in a large enough self-correcting system would the llm Discover code
+22:29
+Audits and re-entrancy attacks and all of those type of things well and social
+22:34
+engineering attacks I think would be interesting because it's going to be getting all of this other stuff from the
+22:40
+Dow um as well yeah that's I mean let me write a note down this is what's the the
+22:46
+analog in like um I was watching the Deep Mind documentary about about go and how there
+22:54
+had been sort of these human go players that have a cognitive limb like limit to
+22:59
+how far ahead they can think but the the AIS didn't have that cognitive limit and
+23:05
+so they could explore the possibility space and they were discovering new moves that the human players had never really ever thought of and I think that
+23:11
+that's where it gets interesting with these AI based systems um totally I'm ready to like press go on
+23:19
+the simulation sit back like you know take a look at the graphs or read out and just be like holy crap like what's
+23:25
+going on here I think that's the moment that I'm shooting for certainly yeah
+23:31
+well um I I guess you know one of my next
+How Do You Monetize?
+23:36
+questions for you is like is is how do you how do you want to monetize this I mean I can I could see you very obvi
+23:41
+like a very obvious uh business model for you with this would be going to Dao X and saying hey I could simulate your
+23:48
+governance and I could I could simulate a bunch of things about your Dao um you know uh pay me x x number of
+23:55
+tokens and I'll simulate your Dao and and we can make recommendations about how you should evolve your dial forward
+24:00
+based off of what the AI Model come comes back um but it also I know this is an open source piece of code so I hope
+24:06
+to see it on get coin grants in the future uh it feels like you're building a public good for the space if this thing reaches any level of usefulness
+24:12
+for for Dallas to be able to simulate their upgrades um man that'd be so cool if somebody
+24:18
+helped me build some sort of module that let you plug in your actual Dow information on the top of this that
+24:24
+would be amazing um probably just training data I mean at my level of abstraction it's just
+24:29
+training data I know that there's probably a lot of things you'd have to change but totally um so monetization is interesting
+24:37
+um with a project like this uh yeah the Consulting route um Dows do pay a lot of money to people
+24:44
+to come in and do the salaries or sometimes like a million dollars to have someone come into your Dow and help you
+24:50
+make a decision because there's a lot of money at stake so you know maybe we're not going to offer or through the
+24:55
+simulation be able to give you you know 100 efficacy of what you'd get from a consultant like that but if we can give
+25:01
+you 70 at you know one percent of the cost I think that's a pretty good
+25:06
+trade-off um so one interesting thing I kind of
+25:12
+mentioned earlier is this slider between the gamification or not um I actually think one cool way to
+25:18
+maybe make some money off of this would be to um turn it into a game so at every time
+25:24
+step uh you would you know add some goals add some options for what the player can do and then you know
+25:32
+simulation games are a pretty big genre there's a lot of people who play those already and this would be
+25:37
+um another cool Advanced simulation game that's kind of web 3 focused and so like
+25:44
+you know a blockchain um focus game that's not actually on the blockchain but dealing with blockchain
+25:50
+topics like it could be pretty successful um uh I think everybody the past couple
+25:57
+weeks has been freaking out about this paper that came out where some researchers took chat GPT agents and
+26:03
+they put them all in a little town and they had a um they threw a birthday party for one of the other agents and
+26:11
+um people are like very excited about that and that seems like very table Stakes for me like oh I was I was
+26:16
+surprised I guess is what I should say it's like people were like that excited about these agents planning birthday parties I think like if you could give
+26:24
+someone the ability to come in and play out their fantasy of like I'm you know the number one contributor to a Dao or
+26:31
+like I'm a super smart Dow investor or like I'm an incredible delegator I know just who to give my tokens to to make
+26:37
+things happen um I think that there's a way to monetize that
+26:43
+um yeah um I I think that um you know what comes to
+26:50
+mind for me is uh when I was a kid we used to watch this show it was called BattleBots and it was just like people
+26:56
+who had built different robots so they would fight each other um and and I'm almost imagining like the
+27:02
+entertainment value of of having people fight in the Dow governance Forum uh and
+27:08
+they're just like Battle Bots but for Dow governance I think would be all like interesting in my like emotive effect of
+27:14
+like my friends are fighting in the Forum is is way different than like you know something I'm emotionally detached
+27:20
+to it's like oh look at the meta of this Dow governance bat uh like bot bat bot
+27:26
+battle that's happening in the governance Forum there's almost like an entertainment monetization or entertainment shelling point there like
+27:32
+if people are joining in to look at agent birthday parties then I'm sure
+27:38
+that governance Forum well yeah they'll be into like corporate rating and all the weird stuff these agents are going
+27:44
+to do once they get going vampire attacks on other chains like I think that would be fun to watch and
+27:51
+um you know these models run had lists you're you know in Python you're just running a step and it's outputting some
+27:57
+data and you can visualize that data with like Network graphs and different kinds of visualizations
+28:03
+um but some kind of like visual on top some Sims kind of thing I think it could
+28:09
+make money that way obviously just like what I learn and others learn who are
+28:14
+like heavy users of a product like this I think they'll very quickly start to have um an intuition backed by you know
+28:21
+synthetic data perhaps backed by you know real world data as well into what
+28:26
+works um and I think people like that will become you know valuable dial members a
+28:33
+like this tool should let you on a personal level go into a dow set it up Model A change that you want to make and
+28:40
+come to that dial with some evidence that says like hey we should make this change because when I run it through the models in all these different scenarios
+28:47
+it shows us all doubling our money I think you'll get more votes for something like that so on a personal
+28:53
+level like I I guess I could use it to just make my own Dao investing like
+28:58
+really sharp and try to monetize it that way um but that seems not as fun as building
+29:05
+stuff to me um yeah totally so I don't know do you have any thoughts what do you think
+29:11
+I mean I just think that there's this is you know just such an interesting and
+Reaching The Next Stage Of Maturity
+29:16
+novel an important design space I think that there's many implications in past that uh that this could go down but I
+29:24
+mean for me you know one of I hope that one of the results of of this podcast is
+29:29
+that uh you know we've got 5 000 listeners between five and seven depending on the episode and I'm hopeful
+29:35
+that like if just one percent of them check out your GitHub and they're like oh I'd like to you know hook up with
+29:41
+James and run a simulation against my Dao um you you get more interesting
+29:47
+I think results partnering up with the existing dials and helping them solve their problems than just sort of building this in the abstract you know
+29:53
+this is such a wide design space Maybe eventually it'll be generalizable to all dials but just like hooking up with
+29:59
+existing dials and helping them with their needs I I think that'll get this to the next stage of maturity I think
+30:04
+that's right on I have been building in the wilderness a little bit it is an abstraction right I'm not an active
+30:12
+member of a bunch of dows um my friend who I spoke about the idea
+30:17
+with who pointed out your Tweet to me he's uh his name is Dane Lund he was the
+30:22
+DOW architect at Alliance Dao and now I think he does like the um governance
+30:28
+stuff for optimism but he's not like on their board um and he this was about a year ago now we
+30:36
+talked about it he gave me a lot of the insight into the Dow side of things then I took it and I've just been building and yes I'm totally at the point now
+30:43
+where I'm like but what does this mean in terms of Dao it's like what should I add even like the steps that the Dao is
+30:50
+doing when I say like it's you know redistributing to tokens or it's doing BuyBacks or it's staking some of that
+30:57
+stuff like I haven't sort of like an intellectual understanding but I don't have any of the ground level like oh
+31:03
+yeah we we implemented staking here's what it was like and that's the sort of stuff I would love if your community
+31:08
+brought that to us and they're like oh yeah this step where you're planning on doing staking like here's these other few things you didn't even know about
+31:15
+um that would be amazing yeah for sure and and you know take that
+31:21
+and you know they're staking and then there's protocol upgrades and then there's I want to introduce quadratic
+31:27
+funding to this community and see how it changes things I think there's a lot of opportunity for people who are building Dow tooling to come here and hook in and
+31:35
+say hey in 100 different simulations our tool increases the coordination carrying
+31:40
+capacity and the token price in the Dow 97 of the time or something like that like there's that's biotics for that
+31:46
+right there's nothing to tell you whether a decision you're making you know and I don't know if we'll get to good or bad totally but just like what
+31:53
+any of the implications of it are and I have the sense that that is valuable that's why I thought about the idea
+31:59
+that's why when I heard um you post about it I wanted to get in touch I'm you know I'm not a Dao uh uh owner
+32:08
+or anything member I guess that would be better um actively right now so I don't actually
+32:14
+know and yeah there's a certain point where like I need to talk to users and that point is now so that's exciting
+What If The Model Lived on Chain?
+32:21
+when you say monetizing it one uh
+32:26
+okay I don't know if it's a good or bad idea but what if like some part of the model was like on chain and like you
+32:32
+know I guess I'm thinking more of like if you were going to do kind of like a pay-per-use thing or something it might
+32:38
+maybe it would be interesting to like you could deploy this model on your own blockchain or something like it could uh
+32:46
+it depends how much information people want to reveal about their own stuff maybe do you have to use ZK so people aren't revealing you know private
+32:53
+company info but um yeah as far as like would I want to run it as a software as a service or a game
+33:00
+it's totally unclear software as a service seems hard and like on chain to
+33:06
+me but that was just something I'd an idea that came through my head I thought I should throw out there while we're
+33:11
+talking totally yeah yeah I mean I guess there's the whole you know you open source the
+33:17
+code so that people can develop on top of it and the network of that is valuable but then you sell a SAS uh tool
+33:23
+that's uh linked to it but you know to me the hard part of this will probably just I've got a passing experience running AI
+33:31
+agents is just that they consume a lot of compute power and so if you can abstract away the need to spin up a
+33:38
+bunch of cloud servers behind a SAS offering I think people will pay for that but um you know it depends on what
+33:44
+we're talking about here are we going to simulate the whole web 3 ecosystem or just a dial uh within that and depends
+33:50
+on whether or not my feature creep of trying to get you to simulate all of web3 uh mix it into the the code base or
+33:56
+not I think we're gonna have to at least make the next agent I think we'll make as a forum like I find it very
+34:02
+interesting that most of the communication that happens in these Dows is Forum based you know text-based sort
+34:09
+of threaded conversations um and so yeah I don't know if we'll need
+34:15
+to model all of everything but we probably will need a fairly robust model of a chat Forum which I find kind of
+34:22
+interesting and um and I have no idea what will happen once you let a bunch of bots Bots chat with
+34:29
+each other there but it'll be fun and I like the idea that like um we'll be able to like pull the headlines
+34:35
+of their posts or whatever you know you'll see that they're getting you know 200 replies on a post like we should
+34:41
+change to quadratic funding or like who knows how the Bots are going to write maybe it'll be like quadratic funding a
+34:46
+bunch of emojis like I'm hoping they're weird and cool yeah I'm sure they'll be weird uh we'll
+34:52
+see if they're cool if they learn learn coolness but um yeah you know you get into some questions about how would you
+34:58
+model a social space for a digital like you know that just having been involved in Dallas I think
+35:05
+that the governance forum is where the formal governance happens but um I learned this thing about organizations
+35:10
+oh man like 15 years ago one of my mentors taught me that like hey the real culture of this is not within the
+35:16
+meetings it's in the hallways and like in the happy hours and what people actually say to each other when they're not afraid of uh reprisals from the boss
+35:23
+and that makes me think oh well the Dallas can fight in the governance for him but what are they Discord dming to
+35:28
+each other and what are they tweeting about uh and so simulating those social spaces is uh it seems complicated but
+35:35
+with llms it actually feels newly newly easier yeah the past even when we first
+35:41
+started talking a couple months ago things hadn't tipped quite as far as they have now that it does seem more
+35:46
+approachable to model um the sort of softer social spaces like you're yeah I'm like well I guess I
+35:53
+gotta add a Twitter simulation and like a little bit of a Discord
+35:59
+um yeah I think that there's a lot of um there's a lot of possibilities here and I'm curious to see how the uh how the
+36:06
+project evolves and so there's big Ambitions of of being able to simulate lots of different things in web 3 before
+36:13
+we actually put our tokens and our time into them but I think starting small and hopefully you pick up a couple
+36:19
+interesting relationships with Dows from this episode is is where I see this
+36:25
+going and then we'd love to have you back I mean if this if this continues going then would love to have you back in Q3 or Q4 and just see how our
+36:32
+simulation has evolved as a category that that you're creating so
+36:38
+um creating a category by stomach dropped a little bit when you say that but like it is cool like um
+36:45
+I really appreciate you starting to accumulate uh gravity towards this idea
+36:52
+it's an idea I had had before but it was kind of floating once you grounded it and and now there's code now we have
+37:00
+this discussion there's something for people to look at I'm super excited about um where it's gonna go I had a couple
+What Features Would Kevin Want?
+37:07
+quick questions for you maybe just around um what are like the features you would
+37:12
+want to see in a dial simulator or do you have like specific questions you would want to answer or do you just
+37:18
+imagine like the coolness of getting there and playing around with it um
+37:23
+yeah what what can I do for you so next time we meet uh it's yeah something that you'd like
+37:29
+well um I'm no longer super involved in any dials since I've disaffiliated from
+37:34
+Bitcoin dial leadership but um I mean I do think that the the the problem space that I see
+37:41
+around Dallas is what are the initial starting conditions that we want to
+37:46
+configure our Dow and there's like proposal thresholds so if you needed at least x amount of tokens to vote uh or
+37:52
+sorry x amount of tokens to submit a proposal why amount of tokens
+37:58
+um in in order for a proposal to pass you know there's just basic questions about what are the starting conditions
+38:04
+of my Dow that people have that I think if you can uh inform them on then I
+38:09
+think that you add a lot of value um I know a lot of people in the Dow tooling space that are saying if you
+38:14
+integrate my tool X it will help your Dao why in some way and if you could
+38:20
+prove that out in a simulation I think that that gets really interesting
+38:25
+um and then there's just like the pure uh there's the pure entertainment aspect
+38:30
+of of having the BattleBots and having them fight in the forums and see how the meta that evolves and and um so I think
+38:38
+that there's those are some interesting threads threads for you to pull yeah thanks um that is the plan right now is to to
+38:45
+pursue it I do work uh full time as a senior technical artist right now I'm Contracting with meta um I also work on
+38:53
+on-chain games with some friends of mine we have a company we're building on-chain games we should talk about that
+38:58
+separately at some point but that's been a real wild ride um as well but I am um
+39:04
+going so my interest in this came from a class that I took from the Santa Fe Institute uh they're this cool
+39:11
+complexity Think Tank based in Santa Fe and I took their agent-based modeling course
+39:17
+um they're the ones they have a tutorial on this python Mesa language so that's how I got exposed like oh I can build
+39:23
+this stuff in Python but I'm actually going out there for a conference on collective intelligence in June and I'm
+39:31
+going to talk about not like officially talk about the Dow simulator but be able to discuss that with people who get
+39:37
+agent-based modeling and get this complexity stuff and I'm just really excited to
+39:43
+um to to bring that there and get feedback and sort of
+39:49
+um a lot of people are are very focused um organizations are something people have
+39:55
+studied for a long time but there's very little research into these digital versions of them yet and I think like
+40:02
+the Dow the a um came across as autonomous and I think
+40:07
+that put a lot of people off in the beginning um from the Dao it seemed like this thing that was totally sort of separate
+40:13
+from people that it was just all code but um now I think the important part is
+40:18
+the decentralized aspect of that if you think about this as like a decentralized company you look at what happened during
+40:24
+the pandemic how things have spread out how everybody's work from home now I think it's like an inevitability that
+40:31
+most of this stuff will call it five years 10 20 years most organizations will be decentralized and
+40:39
+so you know we have a chance to learn about this stuff now and sort of get it out of the gate on a good foot with some
+40:45
+tools where we can like perhaps avoid shooting ourselves in the foot as badly as we have with some other
+40:52
+uh public goods I guess yeah I feel that um and you know it's a
+A Fun Design Space To Explore
+40:58
+great point about the prescience of of this opportunity in this moment but um I'm also just in it for the nerd
+41:04
+Snape of uh of of experimenting with how AI endows fit together in digital native
+41:10
+organizations it's it's just a fun design space to explore and and this has got all the things it's got agents it's
+41:16
+got llms you've got procedural content generation large language models there's
+41:23
+like so much fun stuff in here you throw it all together in the python soup and
+41:28
+um and I think we're gonna we're gonna see some really interesting things so yeah if you're out there and listening and you have a a Dao and you'd like to
+41:36
+model it or help me um figure that out I would love for you to reach out uh yeah
+41:42
+make some comments absolutely so click the link in the show notes for the GitHub repo and get in
+41:51
+touch with James is there anything I didn't ask that you want to tell us James before we wrap
+41:56
+um on your on the prep sheet you had a question a
+42:02
+couple questions one was about a period of time um that I found interesting like a
+42:08
+history kind of thing Silicon Valley history maybe and I had an experience recently where I kind of got plugged
+42:14
+into that that I just thought might be kind of interesting to share I make um interactive art and I got reached out
+42:22
+to buy an older interactive artist his name is Larry Cuba I went to grad school
+42:28
+at UC Santa Cruz he is affiliated with them and he um on the original Star Wars
+42:34
+in 1977 made the visuals for the Death Star that you see when they're like showing it to the rebel pilots and he
+42:41
+did that at the time all real time he made this like crazy thing where he could like turn the knobs
+42:48
+and it would like change like definitely kind of like over engineered for what they ended up using in the movie but
+42:54
+it's just really incredible and um he's been making procedural art since then instead of going like the VFX route
+43:00
+he kind of stayed the more um you know uh Fine Art route and he is working on
+43:06
+some new like procedural content systems and uh needed some help and it was
+43:12
+really cool to plug into an older generation of programmer and engineer
+43:19
+and to just realize like here's a person like a very talented programmer encoder
+43:24
+they just don't know the latest tricks or they don't know the syntax for blender
+43:29
+um and so he had been blocked for a couple of gears on making stuff and so I've been able to work with him get him
+43:35
+unblocked get him building stuff again um which is for me as an artist and
+43:41
+software engineer I found very satisfying and it plugs me into this
+43:46
+history in an interesting way which is that Larry Cuba um one of his mentors
+43:51
+was this guy John Whitney senior who's like one of the first people to ever do animation on a computer so like now all
+43:59
+of a sudden I'm like two steps away from the first computer animation and I find that like very exciting so if your
+44:06
+readers have a chance look him up Larry Cuba he's got super cool art um that's maybe like a little different
+44:12
+than the Unix Bell lab stuff but he was so creative that they like asked him to do this stuff on this huge movie and
+44:20
+then um uh I I just think like taking it instead of the VFX Direction in the Fine
+44:26
+Art Direction was a really interesting choice um and it's led him to some very different places than people you know he
+44:32
+could have gone and started ilm I guess or gone gone there after it so ilm being industrial Light and Magic industrial
+44:39
+Light and Magic yeah which which sort of came out of that a lot of people ended up going and working on that
+44:44
+um so so yeah that was just a neat experience getting plugged into the history of things and
+44:49
+um it happened very quickly you know I went from having no connection to like the history of computer arts like being
+44:55
+a couple steps away from the beginning and I'll just encourage people be available post about your skills and
+45:01
+what you do like uh he reached out to me because on my LinkedIn I said I do some
+45:07
+Python and blender and another professor from there saw and and those things
+45:12
+don't happen you know luck luck comes in groups that are prepared I guess so um
+Open Sourcing The Code
+45:17
+you know we had a discussion we had a discussion about uh um before the call started about whether to
+45:24
+I was like a little nervous about like should I open sources code should I not and actually like as we've gone through
+45:30
+this conversation I think I made the right decision like you know the prep is there it's out in the open now the light
+45:37
+is on let's hope it brings the right fireflies you know yeah well if you're listening to this this is the uh This Is
+45:44
+Us dropping the story of of James open sourcing the code five minutes before recording so that I could I could send
+45:51
+people to it in the show notes so um you yellowed you gave it to the universe and I hope that the Universe Universe
+45:57
+reciprocates with code contributions and uh memetic love and hopefully people hire you to simulate your Dao as well
+46:04
+but uh well thank you and um yeah and plus one on I mean I think we're all standing on the
+46:10
+shoulders of giants here uh I I think about the for forefathers of Open Source
+46:15
+software and how they beat Microsoft in the 90s to make every web server open source and you know it could have gone
+46:22
+so differently we could all be using like clippy phones and clippy coins instead of Bitcoin and stuff like that
+46:28
+so we're all standing on the shoulders of giants and I take inspiration from the lineage of people that have inspired
+46:33
+me as it seems like you do as well and well maybe in maybe in another generation people people be like well I
+46:40
+got connected to James the first author of a dow AI framework so that's all we can hope we're gonna make me blush um
+46:47
+yeah and I have to say like I'm a PR I'm a product of public goods I'm I'm the first one for my family to go to college
+46:53
+um my undergrad was private but I went to public graduate school I learned you know I learned everything I know from
+46:59
+the internet from I've never met my dad so like how to tie a tie um to how to code so I I'm a big
+47:07
+believer um in information and its desire to be free and and all the cool things people
+47:13
+can do with that um so thanks for the opportunity to come and um tell people about what I'm
+47:19
+working on and hopefully uh draw some new folks in yeah well thanks for returning the meme of AI Dow simulators
+47:25
+uh from just meme into actual code excited but I mean you put it out there and sometimes sometimes the world just
+47:31
+makes it happen it's cool yeah well that's a great place to end it James thanks for thanks for joining and keep
+47:36
+up the great work peace thank you Kevin please move
+47:44
+[Music]

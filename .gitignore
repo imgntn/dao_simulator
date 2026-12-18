@@ -91,25 +91,7 @@ __pycache__/
 # OpenClaw recursive-loop runtime state
 /.openclaw/
 
-# Docs (drafts / transcripts)
-docs/
-!docs/
-docs/*
-!docs/comfyui/
-!docs/comfyui/**
-!docs/rendering-architecture.md
-!docs/report-cards/
-!docs/report-cards/**
-!docs/validation-loop-plan.md
-!docs/PUBLICATION_READINESS_AUDIT_2026-07-17.md
-!docs/PUBLICATION_IMPLEMENTATION_MASTER_PLAN.md
-!docs/PUBLICATION_RESEARCH_CHARTER.md
-!docs/LEGACY_ARTIFACT_INVENTORY.md
-!docs/RELEASE_ASSET_CLASSIFICATION.md
-!docs/CONFIRMATORY_ANALYSIS_PLAN.md
-!docs/PILOT_DECISION_LOG.md
-!docs/REPRODUCIBILITY.md
-!docs/experiment-catalog.json
+# Docs are tracked in Git
 
 # Immutable local research archives (indexed by tracked inventory documents)
 /artifacts/legacy/
