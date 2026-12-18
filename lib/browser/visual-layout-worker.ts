@@ -72,6 +72,15 @@ const EVENT_VISUALS: Record<SimulationEvent['type'], { x: number; y: number; col
 };
 
 const BASE_CACHE = new Map<string, Array<{ id: string; x: number; y: number; idx: number }>>();
+const MAX_BASE_CACHE_ENTRIES = 16;
+
+function setBaseCache(key: string, value: Array<{ id: string; x: number; y: number; idx: number }>) {
+  if (BASE_CACHE.size >= MAX_BASE_CACHE_ENTRIES && !BASE_CACHE.has(key)) {
+    const oldestKey = BASE_CACHE.keys().next().value;
+    if (oldestKey !== undefined) BASE_CACHE.delete(oldestKey);
+  }
+  BASE_CACHE.set(key, value);
+}
 
 function getArchetype(type: string): VisualArchetype {
   const t = type.toLowerCase();
@@ -111,7 +120,7 @@ function basePlacements(agents: VisualLayoutAgentInput[], key: string) {
     });
   }
 
-  BASE_CACHE.set(key, placements);
+  setBaseCache(key, placements);
   if (BASE_CACHE.size > 8) {
     const oldest = BASE_CACHE.keys().next().value;
     if (oldest) BASE_CACHE.delete(oldest);

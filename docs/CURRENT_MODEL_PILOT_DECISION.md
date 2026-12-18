@@ -46,11 +46,19 @@ amended.
 
 ## Next work
 
-1. Amend the RQ1 pilot around a non-ceiling response region and record the
-   primary estimand decision.
-2. Add a test proving that a binding cap changes effective voting power; do not
-   infer a null from an inactive parameter.
-3. Regenerate the current-model pilot configs with those amendments.
+1. **RQ1 Root Cause Identified (`proposal_completion_rate` ceiling):**
+   `lib/research/builtin-metric-extractor.ts:285-293` defines `proposal_completion_rate` as
+   `(approved + completed + rejected) / total`. Because proposals that fail quorum resolve to
+   `rejected`, completion stayed near `0.97` even when `quorum_reach_rate` dropped from `1.000`
+   to `0.000`. The amended RQ1 pilot narrows the sweep to the active transition region
+   `[0.12, 0.16, 0.20, 0.24, 0.28]` and recommends promoting `proposal_approval_rate` (paired
+   with `quorum_reach_rate`) as the primary estimand in the written deviation log.
+2. **RQ2 Root Cause Fixed (`vote_power_cap_fraction` ordering):**
+   `lib/agents/base.ts` previously applied `quadraticThreshold` *before* `capFraction`, making
+   the cap non-binding whenever quadratic attenuation was active. `capFraction` now caps raw
+   voting power share first, verified by `tests/phase1-to-7-invariants.test.ts`, and the RQ2
+   pilot sweep now tests a binding cap `[0, 0.05]` alongside quadratic threshold `[0, 250]`.
+3. Regenerated current-model pilot configs via `npm run catalog:current-pilot`.
 4. Run the amended pilot, then calculate power from its paired variance.
 5. Only then create `current-model-confirmatory-v2-*`.
 

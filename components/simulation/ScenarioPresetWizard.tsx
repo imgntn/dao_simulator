@@ -184,7 +184,7 @@ export function ScenarioPresetWizard({ onClose }: ScenarioPresetWizardProps) {
   const [seed, setSeed] = useState(config.seed ?? 42);
   const [totalSteps, setTotalSteps] = useState(config.totalSteps);
   const [shockStep, setShockStep] = useState(120);
-  const [shockSeverity, setShockSeverity] = useState(config.blackSwanSeverityScale ?? 6);
+  const [shockSeverity, setShockSeverity] = useState(config.blackSwanSeverityScale && config.blackSwanSeverityScale <= 1 ? config.blackSwanSeverityScale : 0.6);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>(() => {
     if (typeof window === 'undefined') return [];
     try {

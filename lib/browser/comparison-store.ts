@@ -32,6 +32,12 @@ export interface ComparisonState {
 }
 
 const MAX_HISTORY = 500;
+const FULL_SNAPSHOT_WINDOW = 60;
+
+function compactOldSnapshot(snap: SimulationSnapshot): SimulationSnapshot {
+  if (snap.agents.length === 0 && snap.proposals.length === 0) return snap;
+  return { ...snap, agents: [], proposals: [] };
+}
 
 export const useComparisonStore = create<ComparisonState>((set, get) => {
   let pendingSnapshots: SimulationSnapshot[] = [];
@@ -48,6 +54,10 @@ export const useComparisonStore = create<ComparisonState>((set, get) => {
       const nextHistory = [...prev.history, ...batch];
       if (nextHistory.length > MAX_HISTORY) {
         nextHistory.splice(0, nextHistory.length - MAX_HISTORY);
+      }
+      const compactCutoff = nextHistory.length - FULL_SNAPSHOT_WINDOW;
+      for (let i = 0; i < compactCutoff; i++) {
+        nextHistory[i] = compactOldSnapshot(nextHistory[i]);
       }
       return {
         snapshot: batch[batch.length - 1],

@@ -115,4 +115,23 @@ describe('Phase 1-7 core invariants & regression tests', () => {
     expect(rehydrated.numDevelopers).toBe(3);
     expect(rehydrated.currentStep).toBe(12);
   });
+
+  it('Treasury bounded ledger ring buffer preserves validateLedger() accounting invariants', async () => {
+    const sim = new DAOSimulation({ seed: 88, num_developers: 2, num_investors: 2 });
+    sim.dao.treasury.setMaxLedgerEntries(15);
+    for (let i = 0; i < 12; i++) {
+      await sim.step();
+    }
+    const ledger = sim.dao.treasury.getLedger();
+    expect(ledger.length).toBeLessThanOrEqual(15);
+    const validation = sim.dao.treasury.validateLedger();
+    expect(validation.valid).toBe(true);
+    expect(validation.issues).toEqual([]);
+  });
+
+  it('rl_tier dqn attaches Tier 3 DQN policies to simulation agents', () => {
+    const sim = new DAOSimulation({ seed: 99, num_developers: 2, num_investors: 2, rl_tier: 'dqn' });
+    expect(sim.rlTier).toBe('dqn');
+    expect(sim.dqnPolicies.size).toBe(sim.dao.members.length);
+  });
 });

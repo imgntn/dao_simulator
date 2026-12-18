@@ -83,7 +83,7 @@ export function ScenarioBuilder() {
   // Add event form state
   const [newStep, setNewStep] = useState(Math.round(totalSteps / 2));
   const [newCategory, setNewCategory] = useState(EVENT_CATEGORIES[0].value);
-  const [newSeverity, setNewSeverity] = useState(5);
+  const [newSeverity, setNewSeverity] = useState(0.6);
 
   const addEvent = useCallback(() => {
     const updated = [...events, { step: newStep, category: newCategory, severity: newSeverity }];
@@ -233,10 +233,11 @@ export function ScenarioBuilder() {
             <label className="block text-[10px] text-[var(--sim-text-dim)] mb-0.5">Severity</label>
             <input
               type="range"
-              min={1}
-              max={10}
+              min={0.1}
+              max={1}
+              step={0.1}
               value={newSeverity}
-              onChange={e => setNewSeverity(parseInt(e.target.value))}
+              onChange={e => setNewSeverity(parseFloat(e.target.value))}
               className="w-full h-1 bg-[var(--sim-border-strong)] rounded-lg appearance-none cursor-pointer accent-[var(--sim-accent-ring)]"
             />
             <div className="text-[9px] text-[var(--sim-text-dim)] text-right font-mono">{newSeverity}/10</div>

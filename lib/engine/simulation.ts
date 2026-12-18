@@ -11,6 +11,8 @@ import { ReputationTracker } from '../data-structures/reputation';
 import { MarketShock } from '../data-structures/market-shock';
 import { EventEngine } from '../utils/event-engine';
 import { EventLogger, IndexedDBEventLogger } from '../utils/event-logger';
+import { createDQNPolicyForAgent, type RLTierMode } from '../agents/learning/rl-tier-bridge';
+import type { DQNMixin } from '../agents/learning/dqn-mixin';
 import { AgentManager } from '../utils/agent-manager';
 import { settings, SimulationSettings } from '../config/settings';
 import { annualRateToStepRate } from '../research/economic-assumptions';
@@ -167,6 +169,7 @@ function getModelForAgent(
 }
 
 export interface DAOSimulationConfig extends Partial<SimulationSettings> {
+  rl_tier?: RLTierMode;
   daoId?: string;
   tokenSymbol?: string;
   daoColor?: string;
@@ -252,6 +255,8 @@ export class DAOSimulation extends Model {
   marketShockFrequency: number;
   adaptiveLearningRate: number;
   adaptiveEpsilon: number;
+  rlTier: RLTierMode = 'tabular';
+  dqnPolicies: Map<string, DQNMixin> = new Map();
   priceVolatility: number;
   treasuryProtocolAnnualYield: number;
   simulationStepsPerYear: number;
@@ -462,6 +467,7 @@ export class DAOSimulation extends Model {
     this.marketShockFrequency = config.market_shock_frequency ?? settings.market_shock_frequency;
     this.adaptiveLearningRate = config.adaptive_learning_rate ?? settings.adaptive_learning_rate;
     this.adaptiveEpsilon = config.adaptive_epsilon ?? settings.adaptive_epsilon;
+    this.rlTier = config.rl_tier ?? 'tabular';
     this.priceVolatility = config.price_volatility ?? settings.price_volatility;
     this.treasuryProtocolAnnualYield = config.treasuryProtocolAnnualYield
       ?? settings.treasuryProtocolAnnualYield;
@@ -773,6 +779,13 @@ export class DAOSimulation extends Model {
       this.randomStreams.get('initialization:agents'),
       () => this.initializeAgents()
     );
+
+    // Attach Tier 3 DQN policies when rl_tier === 'dqn'
+    if (this.rlTier === 'dqn') {
+      for (const member of this.dao.members) {
+        this.dqnPolicies.set(member.uniqueId, createDQNPolicyForAgent());
+      }
+    }
 
     // Apply calibration-based agent adjustments (must happen AFTER agents are created)
     if (this.calibrationProfile) {

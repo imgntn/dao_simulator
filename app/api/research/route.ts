@@ -27,6 +27,19 @@ function normalizePath(baseDir: string, relativePath: string): string {
   return resolved;
 }
 
+const MAX_CONCURRENT_CUSTOM_JOBS = 2;
+const activeCustomPids = new Set<number>();
+
+function pruneActiveCustomPids(): void {
+  for (const pid of activeCustomPids) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      activeCustomPids.delete(pid);
+    }
+  }
+}
+
 function getTsxCliScript(): string | null {
   const cli = path.join(projectRoot(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
   return fs.existsSync(cli) ? cli : null;
@@ -127,6 +140,10 @@ export async function POST(request: NextRequest) {
         });
       }
       case 'run-custom': {
+        pruneActiveCustomPids();
+        if (activeCustomPids.size >= MAX_CONCURRENT_CUSTOM_JOBS) {
+          return jsonResponse({ error: `Maximum ${MAX_CONCURRENT_CUSTOM_JOBS} concurrent custom jobs reached` }, { status: 429 });
+        }
         if (!inlineConfig) {
           return jsonResponse({ error: 'inlineConfig required for run-custom' }, { status: 400 });
         }
@@ -143,6 +160,7 @@ export async function POST(request: NextRequest) {
         fs.writeFileSync(customPath, serializedYaml, 'utf8');
         const logFile = path.join(projectPath('logs', 'research-ui'), `run-custom-${Date.now()}.log`);
         const pid = spawnTsx('scripts/experiment-manager.ts', ['run', customPath], logFile);
+        if (pid) activeCustomPids.add(pid);
         return respond({
           action,
           target: `experiments/custom/${filename}`,

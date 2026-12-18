@@ -121,6 +121,8 @@ export default function SimulationPageClient() {
 
   const tier = useBreakpointTier();
   const sidebarWidth = useLayoutStore(s => s.sidebarWidth);
+  const hydrateLayout = useLayoutStore(s => s.hydrateLayout);
+  useEffect(() => { hydrateLayout(); }, [hydrateLayout]);
 
   // Stable keyboard shortcut callbacks (does not re-bind on ticks)
   const shortcutCallbacks = useMemo(

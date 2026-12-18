@@ -1904,24 +1904,7 @@ useEffect(() => {
           <StaticCaveCeiling />
           {!focusMode && <StaticRoomLabels />}
         </svg>
-        {rendererMode === 'three' && threeAvailable ? (
-          <SanctumThreeLayer
-            snapshot={snapshot}
-            ceremonies={ceremonies}
-            shelving={shelving}
-            selectedAgentId={inspectedAgentId}
-            labelsVisible={labelsVisible}
-            showDelegations={showDelegations}
-            quality={quality}
-            zoom={zoom}
-            pan={pan}
-            onInspectAgent={agentId => setInspectedAgentId(id => id === agentId ? null : agentId)}
-            onHoverAgent={setHoveredAgent}
-            onSelectedAgentPosition={setSelectedAgentPosition}
-            onVisualStats={handleThreeStats}
-            onRendererError={handleThreeFailure}
-          />
-        ) : (
+        {!(rendererMode === 'three' && threeAvailable) && (
           <CanvasVisualLayer
             snapshot={snapshot}
             ceremonies={ceremonies}
@@ -1939,6 +1922,24 @@ useEffect(() => {
           />
         )}
       </div>
+      {rendererMode === 'three' && threeAvailable && (
+        <SanctumThreeLayer
+            snapshot={snapshot}
+            ceremonies={ceremonies}
+            shelving={shelving}
+            selectedAgentId={inspectedAgentId}
+            labelsVisible={labelsVisible}
+            showDelegations={showDelegations}
+            quality={quality}
+            zoom={zoom}
+            pan={pan}
+            onInspectAgent={agentId => setInspectedAgentId(id => id === agentId ? null : agentId)}
+            onHoverAgent={setHoveredAgent}
+            onSelectedAgentPosition={setSelectedAgentPosition}
+            onVisualStats={handleThreeStats}
+            onRendererError={handleThreeFailure}
+          />
+      )}
 
       {/* HTML overlays — outside zoom wrapper so they stay crisp */}
       <HeaderOverlay snap={snapshot} />

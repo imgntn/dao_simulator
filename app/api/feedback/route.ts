@@ -131,8 +131,8 @@ export async function POST(request: NextRequest) {
   }
 
   if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const transport = createTransport();
     try {
-      const transport = createTransport();
       const label = TYPE_LABEL[type] || TYPE_LABEL.general;
       await transport.sendMail({
         from: `"DAO Simulator Feedback" <${process.env.SMTP_USER}>`,
@@ -165,6 +165,8 @@ export async function POST(request: NextRequest) {
       emailSent = true;
     } catch (err) {
       console.error('[feedback] Email send failed:', err);
+    } finally {
+      transport.close();
     }
   }
 

@@ -117,6 +117,11 @@ export interface SimulationState {
 // =============================================================================
 
 const MAX_HISTORY_LENGTH = 500;
+const FULL_SNAPSHOT_WINDOW = 60;
+function compactOldSnapshot(snap: SimulationSnapshot): SimulationSnapshot {
+  if (snap.agents.length === 0 && snap.proposals.length === 0) return snap;
+  return { ...snap, agents: [], proposals: [] };
+}
 
 const DEFAULT_CONFIG: BrowserSimConfig = {
   daoId: 'aave',

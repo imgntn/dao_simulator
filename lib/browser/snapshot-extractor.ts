@@ -19,6 +19,7 @@ import type {
 
 /** Per-agent token history ring buffer (kept in worker scope) */
 const tokenHistories = new Map<string, number[]>();
+const lastVoteCache = new Map<string, { size: number; lastVote: boolean | null }>();
 const TOKEN_HISTORY_SIZE = 20;
 const MAX_RESOLVED_PROPOSALS_IN_SNAPSHOT = 40;
 
@@ -73,6 +74,7 @@ export function recordTokenHistory(members: DAOMember[]): void {
 
 export function clearTokenHistories(): void {
   tokenHistories.clear();
+  lastVoteCache.clear();
 }
 
 /**
@@ -179,13 +181,18 @@ export function extractSnapshot(
 }
 
 /** Get the last vote cast by a member (most recent proposal) */
-function getLastVote(member: { votes: Map<string, { vote: boolean | 'abstain'; weight: number }> }): boolean | null {
+function getLastVote(member: { uniqueId: string; votes: Map<string, { vote: boolean | 'abstain'; weight: number }> }): boolean | null {
+  const cached = lastVoteCache.get(member.uniqueId);
+  if (cached && cached.size === member.votes.size) {
+    return cached.lastVote;
+  }
   let lastVote: boolean | null = null;
   for (const [, v] of member.votes) {
     if (typeof v.vote === 'boolean') {
       lastVote = v.vote;
     }
   }
+  lastVoteCache.set(member.uniqueId, { size: member.votes.size, lastVote });
   return lastVote;
 }
 

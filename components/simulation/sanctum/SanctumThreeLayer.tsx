@@ -81,6 +81,15 @@ export function SanctumThreeLayer({
   const runtimeRef = useRef<ThreeRuntime | null>(null);
   const hoverIdRef = useRef<string | null>(null);
   const qualityRef = useRef(quality);
+  const zoomRef = useRef(zoom);
+  const panRef = useRef(pan);
+  useEffect(() => {
+    zoomRef.current = zoom;
+    panRef.current = pan;
+    if (runtimeRef.current && sceneDrawRef.current) {
+      renderRuntime(runtimeRef.current, sceneDrawRef.current, qualityRef.current, zoom, pan);
+    }
+  }, [zoom, pan]);
   const pendingDrawRef = useRef<VisualSceneDraw | null>(null);
   const frameRef = useRef<number | null>(null);
   const pickFrameRef = useRef<number | null>(null);
@@ -130,7 +139,7 @@ export function SanctumThreeLayer({
       const draw = pendingDrawRef.current ?? sceneDrawRef.current;
       if (!runtime || !draw) return;
       pendingDrawRef.current = null;
-      const renderResult = renderRuntime(runtime, draw, qualityRef.current);
+      const renderResult = renderRuntime(runtime, draw, qualityRef.current, zoomRef.current, panRef.current);
       publishStats(runtime, draw, renderResult.bufferUpdateMs, renderResult.renderMs);
     });
   }, [publishStats]);
@@ -283,6 +292,13 @@ export function SanctumThreeLayer({
     if (agent) onInspectAgent(agent.id);
   }, [onInspectAgent, pickAgent]);
 
+  const visibleLabelAgents = useMemo(() => {
+    if (!labelsVisible || !sceneDraw) return [];
+    return sceneDraw.agents
+      .filter(a => a.highlighted || a.influenceRank > 0 || a.recentVote || a.inCeremony)
+      .slice(0, 28);
+  }, [labelsVisible, sceneDraw]);
+
   return (
     <div
       ref={hostRef}
@@ -292,7 +308,25 @@ export function SanctumThreeLayer({
       onPointerLeave={handlePointerLeave}
       onClick={handleClick}
       style={{ pointerEvents: 'auto' }}
-    />
+    >
+      {visibleLabelAgents.length > 0 && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {visibleLabelAgents.map(agent => {
+            const leftPct = 50 + (agent.x / VIEWBOX.width) * 100 * zoom + (pan.x / 10);
+            const topPct = 50 + (agent.y / VIEWBOX.height) * 100 * zoom + (pan.y / 6.4);
+            return (
+              <span
+                key={agent.id}
+                className="absolute -translate-x-1/2 translate-y-2 rounded bg-black/65 px-1 py-0.5 font-mono text-[8px] leading-none text-[#E8C050] whitespace-nowrap"
+                style={{ left: `${leftPct.toFixed(2)}%`, top: `${topPct.toFixed(2)}%` }}
+              >
+                {agent.type.slice(0, 4).toUpperCase()}
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -316,6 +350,91 @@ interface ThreeRuntime {
   lastHeight: number;
 }
 
+function createArchetypeTexture(archetype: VisualArchetype): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.translate(size / 2, size / 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(10, 6, 20, 0.85)';
+  ctx.lineWidth = 3;
+
+  if (archetype === 'governance') {
+    // Owl / crown silhouette
+    ctx.beginPath();
+    ctx.arc(0, 4, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-14, -10);
+    ctx.lineTo(-10, -24);
+    ctx.lineTo(0, -14);
+    ctx.lineTo(10, -24);
+    ctx.lineTo(14, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (archetype === 'treasury') {
+    // Faceted coin / diamond
+    ctx.beginPath();
+    ctx.moveTo(0, -23);
+    ctx.lineTo(20, 0);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(-20, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (archetype === 'craft') {
+    // Hexagon builder sigil
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 6;
+      const x = Math.cos(a) * 20;
+      const y = Math.sin(a) * 20;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (archetype === 'council') {
+    // Shield silhouette
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(18, -14);
+    ctx.lineTo(15, 8);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(-15, 8);
+    ctx.lineTo(-18, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Luminous moth / orb
+    ctx.beginPath();
+    ctx.ellipse(-10, 0, 12, 16, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(10, 0, 12, 16, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Expressive eyes
+  ctx.fillStyle = '#080414';
+  ctx.beginPath();
+  ctx.arc(-6, -2, 2.5, 0, Math.PI * 2);
+  ctx.arc(6, -2, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function createRuntime(host: HTMLDivElement): ThreeRuntime {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 0);
@@ -333,7 +452,7 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-500, 500, 320, -320, 1, 2000);
   camera.position.set(0, 0, 1000);
-  const agentGeometry = new THREE.CircleGeometry(10, 18);
+  const agentGeometry = new THREE.PlaneGeometry(24, 24);
   const glowGeometry = new THREE.CircleGeometry(24, 24);
   const voteGeometry = new THREE.PlaneGeometry(7, 7);
   const eventGeometry = new THREE.RingGeometry(14, 22, 28);
@@ -343,7 +462,7 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
       const mesh = new THREE.InstancedMesh(
         agentGeometry,
         // Use white base color so Three.js instanceColor is not darkened by multiplication
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, map: createArchetypeTexture(archetype) ?? undefined, transparent: true, alphaTest: 0.05, opacity: 0.96 }),
         MAX_AGENTS
       );
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -431,7 +550,7 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
   };
 }
 
-function renderRuntime(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: VisualQuality) {
+function renderRuntime(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: VisualQuality, zoom: number, pan: { x: number; y: number }) {
   const canvas = runtime.renderer.domElement;
   const parent = canvas.parentElement;
   if (!parent) return { bufferUpdateMs: 0, renderMs: 0 };
@@ -449,6 +568,10 @@ function renderRuntime(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: Vi
   updateScene(runtime, draw, quality);
   const bufferUpdateMs = performance.now() - updateStart;
   const renderStart = performance.now();
+  const baseScale = Math.min(width / VIEWBOX.width, height / VIEWBOX.height);
+  runtime.camera.zoom = Math.max(0.5, zoom);
+  runtime.camera.position.set(-pan.x / Math.max(0.001, baseScale * zoom), pan.y / Math.max(0.001, baseScale * zoom), 1000);
+  runtime.camera.updateProjectionMatrix();
   runtime.renderer.render(runtime.scene, runtime.camera);
   return {
     bufferUpdateMs,
@@ -638,8 +761,13 @@ function disposeRuntime(runtime: ThreeRuntime) {
 }
 
 function disposeMaterial(material: THREE.Material | THREE.Material[]) {
-  if (Array.isArray(material)) material.forEach(item => item.dispose());
-  else material.dispose();
+  const disposeOne = (m: THREE.Material) => {
+    const basic = m as THREE.MeshBasicMaterial;
+    if (basic.map) basic.map.dispose();
+    m.dispose();
+  };
+  if (Array.isArray(material)) material.forEach(disposeOne);
+  else disposeOne(material);
 }
 
 function ensureRendererDiagnostics() {

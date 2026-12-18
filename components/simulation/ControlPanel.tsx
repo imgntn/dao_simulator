@@ -170,7 +170,7 @@ function isConfigDirty(config: BrowserSimConfig, lastSent: BrowserSimConfig | nu
   return false;
 }
 
-export function ControlPanel() {
+export function ControlPanel({ showTransport = false }: { showTransport?: boolean } = {}) {
   const status = useSimulationStore(s => s.status);
   const config = useSimulationStore(s => s.config);
   const selectedDao = useSimulationStore(s => s.selectedDao);
@@ -277,70 +277,77 @@ export function ControlPanel() {
         </div>
       )}
 
-      {/* Transport Controls */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => {
-            if (isRunning) {
-              pause();
-            } else {
-              start();
-              trackEvent(ANALYTICS_EVENTS.SIMULATION_STARTED);
-            }
-          }}
-          aria-label={isRunning ? 'Pause simulation' : 'Start simulation'}
-          className={`flex-1 px-3 py-2 rounded text-sm font-medium transition-colors ${
-            isRunning
-              ? 'bg-[var(--sim-accent-pause)] hover:brightness-110 text-white'
-              : 'bg-[var(--sim-accent-bold)] hover:bg-[var(--sim-accent-hover)] text-white'
-          }`}
-        >
-          {isRunning ? 'Pause' : 'Play'}
-        </button>
-        <button
-          onClick={step}
-          disabled={status === 'initializing'}
-          aria-label="Advance simulation"
-          className="px-3 py-2 rounded text-sm font-medium transition-colors bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Step
-        </button>
-        <button
-          onClick={() => { if (window.confirm('Reset simulation? This will lose current state.')) { reset(); trackEvent(ANALYTICS_EVENTS.SIMULATION_RESET); } }}
-          disabled={!canInteract}
-          aria-label="Restart simulation"
-          className="px-3 py-2 rounded text-sm font-medium transition-colors bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          Reset
-        </button>
-        {status === 'paused' && snapshot && (
-          <button
-            onClick={forkState}
-            className="px-3 py-2 rounded text-sm font-medium bg-purple-700 hover:bg-purple-600 text-white"
-            title="Fork current state for branching"
-          >
-            Fork
-          </button>
-        )}
-      </div>
+      {/* Transport Controls (shown on mobile; desktop uses SimulationCommandBar) */}
+      {showTransport && (
+        <>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (isRunning) {
+                  pause();
+                } else {
+                  start();
+                  trackEvent(ANALYTICS_EVENTS.SIMULATION_STARTED);
+                }
+              }}
+              aria-label={isRunning ? 'Pause simulation' : 'Start simulation'}
+              className={`flex-1 px-3 py-2 rounded text-sm font-medium transition-colors ${
+                isRunning
+                  ? 'bg-[var(--sim-accent-pause)] hover:brightness-110 text-white'
+                  : 'bg-[var(--sim-accent-bold)] hover:bg-[var(--sim-accent-hover)] text-white'
+              }`}
+            >
+              {isRunning ? 'Pause' : 'Play'}
+            </button>
+            <button
+              type="button"
+              onClick={step}
+              disabled={status === 'initializing'}
+              aria-label="Advance simulation"
+              className="px-3 py-2 rounded text-sm font-medium transition-colors bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Step
+            </button>
+            <button
+              type="button"
+              onClick={() => { reset(); trackEvent(ANALYTICS_EVENTS.SIMULATION_RESET); }}
+              disabled={!canInteract}
+              aria-label="Restart simulation"
+              className="px-3 py-2 rounded text-sm font-medium transition-colors bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Reset
+            </button>
+            {status === 'paused' && snapshot && (
+              <button
+                type="button"
+                onClick={forkState}
+                className="px-3 py-2 rounded text-sm font-medium bg-purple-700 hover:bg-purple-600 text-white"
+                title="Fork current state for branching"
+              >
+                Fork
+              </button>
+            )}
+          </div>
 
-      {/* Speed Slider */}
-      <div>
-        <label className="flex justify-between text-xs text-[var(--sim-text-muted)] mb-1">
-          <span>Speed</span>
-          <span className="font-mono">{config.stepsPerSecond} steps/sec</span>
-        </label>
-        <input
-          type="range"
-          min={1}
-          max={60}
-          value={config.stepsPerSecond}
-          onChange={e => setSpeed(parseInt(e.target.value))}
-          aria-label="Simulation speed"
-          aria-valuetext={`${config.stepsPerSecond} steps per second`}
-          className="w-full h-1.5 bg-[var(--sim-border-strong)] rounded-lg appearance-none cursor-pointer accent-[var(--sim-accent-ring)]"
-        />
-      </div>
+          <div>
+            <label className="flex justify-between text-xs text-[var(--sim-text-muted)] mb-1">
+              <span>Speed</span>
+              <span className="font-mono">{config.stepsPerSecond} steps/sec</span>
+            </label>
+            <input
+              type="range"
+              min={1}
+              max={60}
+              value={config.stepsPerSecond}
+              onChange={e => setSpeed(parseInt(e.target.value))}
+              aria-label="Simulation speed"
+              aria-valuetext={`${config.stepsPerSecond} steps per second`}
+              className="w-full h-1.5 bg-[var(--sim-border-strong)] rounded-lg appearance-none cursor-pointer accent-[var(--sim-accent-ring)]"
+            />
+          </div>
+        </>
+      )}
 
       {/* DAO Picker */}
       <div>

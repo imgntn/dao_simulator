@@ -33,6 +33,7 @@ export interface LayoutState {
   setSidebarWidth: (width: number) => void;
   setDraggedPanel: (id: string | null) => void;
   setMode: (mode: SimMode) => void;
+  hydrateLayout: () => void;
   resetLayout: () => void;
 }
 
@@ -78,7 +79,7 @@ function persistLayout(state: LayoutState) {
 // =============================================================================
 
 function getDefaultState() {
-  const persisted = loadPersistedLayout();
+  const persisted: Partial<PersistedLayout> = {};
 
   const defaultCollapsed: Record<string, boolean> = {
     'agent-guide': true,
@@ -178,6 +179,17 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
     } else {
       set({ mode });
     }
+  },
+
+  hydrateLayout: () => {
+    const persisted = loadPersistedLayout();
+    if (Object.keys(persisted).length === 0) return;
+    set(prev => ({
+      panelOrder: persisted.panelOrder ?? prev.panelOrder,
+      panelCollapsed: persisted.panelCollapsed ?? prev.panelCollapsed,
+      panelVisible: persisted.panelVisible ?? prev.panelVisible,
+      sidebarWidth: persisted.sidebarWidth ?? prev.sidebarWidth,
+    }));
   },
 
   resetLayout: () => {

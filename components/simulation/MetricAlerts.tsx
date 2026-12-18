@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
 import type { MetricAlert } from '@/lib/browser/simulation-store';
 
 const ALERT_METRICS = ['Treasury', 'Token Price', 'Gini', 'Participation', 'Members', 'Proposals'];
@@ -41,7 +42,7 @@ export function MetricAlerts() {
   const addAlert = useSimulationStore(s => s.addAlert);
   const removeAlert = useSimulationStore(s => s.removeAlert);
   const checkAlerts = useSimulationStore(s => s.checkAlerts);
-  const snapshot = useSimulationStore(s => s.snapshot);
+  const snapshot = useActiveSnapshot();
   const [toasts, setToasts] = useState<MetricAlert[]>([]);
 
   // Form state
@@ -70,7 +71,7 @@ export function MetricAlerts() {
   return (
     <>
       {/* Toast notifications */}
-      <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-auto">
+      <div className="fixed bottom-16 right-4 z-[90] flex flex-col gap-2 pointer-events-auto">
         {toasts.map((t, i) => (
           <AlertToast
             key={t.id + i}

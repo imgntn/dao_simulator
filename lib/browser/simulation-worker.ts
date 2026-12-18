@@ -375,6 +375,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         stepsPerSecond = msg.config.stepsPerSecond;
 
         sim = new DAOSimulation(simConfig);
+        sim.dao.treasury.setMaxLedgerEntries(2000);
         recentEvents = [];
         eventBuffer = [];
         wireEvents(sim);
@@ -431,6 +432,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         stepsPerSecond = msg.config.stepsPerSecond;
 
         sim = new DAOSimulation(resetSimConfig);
+        sim.dao.treasury.setMaxLedgerEntries(2000);
         wireEvents(sim);
 
         postOut({

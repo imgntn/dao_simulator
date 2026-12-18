@@ -209,6 +209,14 @@ export class Treasury {
   private lockedTokens: Map<string, number> = new Map();
   private ledger: TreasuryLedgerEntry[] = [];
   private ledgerSequence: number = 0;
+  private maxLedgerEntries: number = 0;
+  private ledgerStartSequence: number = 1;
+  private ledgerOpeningLiquid: Map<string, number> = new Map();
+  private ledgerOpeningLocked: Map<string, number> = new Map();
+
+  setMaxLedgerEntries(limit: number): void {
+    this.maxLedgerEntries = Math.max(0, Math.floor(limit));
+  }
   tokenPrices: Map<string, number> = new Map();
   private revenue: number = 0;
   eventBus: EventBus | null;
@@ -340,6 +348,15 @@ export class Treasury {
       liquidBalanceAfter: this.getTokenBalance(token),
       lockedBalanceAfter: this.getLockedBalance(token),
     });
+    if (this.maxLedgerEntries > 0 && this.ledger.length > this.maxLedgerEntries) {
+      const overflow = this.ledger.length - this.maxLedgerEntries;
+      const evicted = this.ledger.splice(0, overflow);
+      for (const entry of evicted) {
+        this.ledgerOpeningLiquid.set(entry.token, entry.liquidBalanceAfter);
+        this.ledgerOpeningLocked.set(entry.token, entry.lockedBalanceAfter);
+        this.ledgerStartSequence = entry.sequence + 1;
+      }
+    }
   }
 
   getLedger(): readonly TreasuryLedgerEntry[] {
@@ -348,9 +365,9 @@ export class Treasury {
 
   validateLedger(tolerance: number = 1e-9): TreasuryLedgerValidation {
     const issues: string[] = [];
-    const liquid = new Map<string, number>();
-    const locked = new Map<string, number>();
-    let expectedSequence = 1;
+    const liquid = new Map<string, number>(this.ledgerOpeningLiquid);
+    const locked = new Map<string, number>(this.ledgerOpeningLocked);
+    let expectedSequence = this.ledgerStartSequence;
 
     for (const entry of this.ledger) {
       if (entry.sequence !== expectedSequence) {

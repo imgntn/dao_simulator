@@ -78,7 +78,7 @@ export function MobileSimView() {
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-3 pb-6 space-y-3 mt-3">
         {/* Controls */}
-        <ControlPanel />
+        <ControlPanel showTransport />
 
         {/* Live stats summary */}
         {snapshot && (
