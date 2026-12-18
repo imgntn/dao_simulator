@@ -87,6 +87,25 @@ describe('campaign manifests', () => {
     });
     expect(manifest.provenance.packageVersion).toBe('1.2.3');
     expect(manifest.provenance.gitDirty).toBe(false);
+    expect(manifest.provenance.modelTrack).toBe('current-model-v2');
+    expect(manifest.provenance.modelIdentitySchemaVersion).toBe(1);
+    expect(verifyCampaign(path.join(root, 'campaigns', manifest.campaignId))).toEqual({
+      valid: true,
+      errors: [],
+    });
+  });
+
+  it('binds a named model track into campaign identity', () => {
+    const root = fixtureRepo();
+    const manifest = createCampaign({
+      rootDir: root,
+      campaignId: 'model-track-test',
+      modelTrack: 'current-model-pilot',
+      resolvedConfig: { runs: 0 },
+      expectedRuns: 0,
+      workerCount: 1,
+    });
+    expect(manifest.provenance.modelTrack).toBe('current-model-pilot');
     expect(verifyCampaign(path.join(root, 'campaigns', manifest.campaignId))).toEqual({
       valid: true,
       errors: [],

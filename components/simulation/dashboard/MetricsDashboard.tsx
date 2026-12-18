@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
 import { TreasuryChart } from './TreasuryChart';
 import { PriceChart } from './PriceChart';
 import { ParticipationChart } from './ParticipationChart';
 import { GiniChart } from './GiniChart';
 import { AgentDistribution } from './AgentDistribution';
 import { ProposalOutcomes } from './ProposalOutcomes';
-import { ExportButton } from '../ExportButton';
 import { getMetricDefinition } from '@/lib/research/metric-registry';
 import type { BuiltinMetricType } from '@/lib/research/experiment-config';
 
@@ -64,7 +64,9 @@ function sampleHistory<T>(items: T[], budget: number): T[] {
 }
 
 export function MetricsDashboard() {
-  const snapshot = useSimulationStore(s => s.snapshot);
+  const snapshot = useActiveSnapshot();
+  const viewingStep = useSimulationStore(s => s.viewingStep);
+  const setViewingStep = useSimulationStore(s => s.setViewingStep);
   const history = useSimulationStore(s => s.history);
   const [showTrend, setShowTrend] = useState(false);
 
@@ -99,7 +101,7 @@ export function MetricsDashboard() {
         Single-run snapshots and trajectories are descriptive. Use Evidence mode for replicate-level uncertainty and inference.
       </p>
       {/* Header with controls */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1.5 text-[10px] text-[var(--sim-text-muted)] cursor-pointer">
             <input
@@ -111,8 +113,57 @@ export function MetricsDashboard() {
             Trends
           </label>
         </div>
-        <ExportButton />
+        {viewingStep !== null && (
+          <button
+            type="button"
+            onClick={() => setViewingStep(null)}
+            className="rounded border border-amber-500/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-mono text-amber-300 hover:bg-amber-500/25"
+          >
+            Step {viewingStep} · Jump to Live
+          </button>
+        )}
       </div>
+
+      {/* Live Governance Mechanics & RL Telemetry */}
+      {(snapshot.governanceExtras || snapshot.learningMetrics) && (
+        <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+          {snapshot.governanceExtras?.useRealGovernance && (
+            <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-emerald-300">
+              Twin Real Gov
+            </span>
+          )}
+          {snapshot.governanceExtras && snapshot.governanceExtras.activeDelegations > 0 && (
+            <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-amber-300">
+              Delegations: {snapshot.governanceExtras.activeDelegations}
+            </span>
+          )}
+          {snapshot.governanceExtras && snapshot.governanceExtras.timelockQueueCount > 0 && (
+            <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-cyan-300">
+              Timelock: {snapshot.governanceExtras.timelockQueueCount}
+            </span>
+          )}
+          {snapshot.governanceExtras && snapshot.governanceExtras.rageQuitCount > 0 && (
+            <span className="rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-rose-300">
+              RageQuits: {snapshot.governanceExtras.rageQuitCount}
+            </span>
+          )}
+          {snapshot.governanceExtras && snapshot.governanceExtras.veLockedRatio > 0 && (
+            <span className="rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 text-purple-300">
+              veLocked: {(snapshot.governanceExtras.veLockedRatio * 100).toFixed(0)}%
+            </span>
+          )}
+          {snapshot.governanceExtras?.predictionMarket && (
+            <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-sky-300">
+              Futarchy YES {(snapshot.governanceExtras.predictionMarket.yesPrice * 100).toFixed(0)}% / NO {(snapshot.governanceExtras.predictionMarket.noPrice * 100).toFixed(0)}%
+            </span>
+          )}
+          {snapshot.learningMetrics && snapshot.learningMetrics.agentCount > 0 && (
+            <span className="rounded border border-indigo-500/30 bg-indigo-500/10 px-1.5 py-0.5 text-indigo-300">
+              RL ({snapshot.learningMetrics.agentCount}) · AvgR {snapshot.learningMetrics.avgReward.toFixed(2)} · Eps {(snapshot.learningMetrics.avgExplorationRate * 100).toFixed(0)}%
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Key Metrics */}
       <div className="grid grid-cols-2 gap-2 metrics-grid-responsive">

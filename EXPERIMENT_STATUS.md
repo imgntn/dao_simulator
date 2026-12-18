@@ -7,6 +7,11 @@
 
 **Last Updated:** 2026-04-29
 
+**Current-model reset (2026-08-19):** This legacy record is not a work queue.
+Do not resume its commands or treat its totals as evidence for the current
+simulator. Use [`docs/MODEL_OVERHAUL_PLAN.md`](docs/MODEL_OVERHAUL_PLAN.md) and a
+newly named pilot campaign instead.
+
 ## Summary
 
 | Status | Count |

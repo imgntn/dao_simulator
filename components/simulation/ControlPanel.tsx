@@ -241,28 +241,37 @@ export function ControlPanel() {
 
       {/* Config Changed Banner + Live Apply */}
       {dirty && (
-        <div className="bg-amber-900/40 border border-amber-600/50 rounded px-3 py-1.5 text-xs text-amber-300 flex items-center justify-between">
+        <div className="bg-amber-900/40 border border-amber-600/50 rounded px-3 py-1.5 text-xs text-amber-300 flex items-center justify-between gap-2">
           <span>Config changed</span>
           <div className="flex gap-1.5">
             {canInteract && (
               <button
+                type="button"
                 onClick={() => {
                   const changes: Partial<BrowserSimConfig> = {};
                   if (config.governanceRule !== lastSentConfig?.governanceRule) changes.governanceRule = config.governanceRule;
+                  if (config.governanceQuorumPercentage !== lastSentConfig?.governanceQuorumPercentage) changes.governanceQuorumPercentage = config.governanceQuorumPercentage;
+                  if (config.votePowerQuadraticThreshold !== lastSentConfig?.votePowerQuadraticThreshold) changes.votePowerQuadraticThreshold = config.votePowerQuadraticThreshold;
+                  if (config.votePowerCapFraction !== lastSentConfig?.votePowerCapFraction) changes.votePowerCapFraction = config.votePowerCapFraction;
                   if (config.forumEnabled !== lastSentConfig?.forumEnabled) changes.forumEnabled = config.forumEnabled;
                   if (config.blackSwanEnabled !== lastSentConfig?.blackSwanEnabled) changes.blackSwanEnabled = config.blackSwanEnabled;
-                  if (Object.keys(changes).length > 0) injectConfig(changes);
+                  if (Object.keys(changes).length > 0) {
+                    injectConfig(changes);
+                  } else {
+                    reset();
+                  }
                 }}
                 className="px-2 py-0.5 rounded text-[10px] bg-[var(--sim-accent-bold)] hover:bg-[var(--sim-accent-hover)] text-white"
               >
-                Apply Changes
+                Apply Live
               </button>
             )}
             <button
+              type="button"
               onClick={reset}
               className="px-2 py-0.5 rounded text-[10px] bg-amber-700 hover:bg-amber-600 text-white"
             >
-              Reset
+              Apply &amp; Restart
             </button>
           </div>
         </div>

@@ -197,7 +197,10 @@ export class SimpleDataCollector implements DataCollectorData {
     this.lastCollectionStep = step;
 
     // Collect token price (guard against NaN/Infinity)
-    const price = dao.treasury.getTokenPrice('DAO_TOKEN');
+    const tokenSymbol = typeof dao.getPrimaryTokenSymbol === 'function'
+      ? dao.getPrimaryTokenSymbol()
+      : 'DAO_TOKEN';
+    const price = dao.treasury.getTokenPrice(tokenSymbol);
     const safePrice = Number.isFinite(price) ? price : 0;
     this._priceHistory.push(safePrice);
 
@@ -267,26 +270,29 @@ export class SimpleDataCollector implements DataCollectorData {
       };
     }
 
-    // Collect proposal outcome metrics
+    // Collect proposal outcome & participation metrics in a single pass
     const proposals = dao.proposals;
-    const proposalsApproved = proposals.filter(p => p.status === 'approved').length;
-    const proposalsRejected = proposals.filter(p => p.status === 'rejected').length;
-    const proposalsExpired = proposals.filter(p => p.status === 'expired').length;
-
-    // Average participation rate across resolved proposals with votes
-    let avgParticipationRate: number | undefined;
+    let proposalsApproved = 0;
+    let proposalsRejected = 0;
+    let proposalsExpired = 0;
+    let participationSum = 0;
+    let proposalsWithVotes = 0;
     const memberCount = dao.members.length;
-    if (memberCount > 0) {
-      const voterCounts: number[] = [];
-      for (const proposal of proposals) {
-        if (proposal.votes && proposal.votes.size > 0) {
-          voterCounts.push(proposal.votes.size / memberCount);
-        }
-      }
-      if (voterCounts.length > 0) {
-        avgParticipationRate = voterCounts.reduce((a, b) => a + b, 0) / voterCounts.length;
+
+    for (const proposal of proposals) {
+      if (proposal.status === 'approved') proposalsApproved++;
+      else if (proposal.status === 'rejected') proposalsRejected++;
+      else if (proposal.status === 'expired') proposalsExpired++;
+
+      if (memberCount > 0 && proposal.votes && proposal.votes.size > 0) {
+        participationSum += proposal.votes.size / memberCount;
+        proposalsWithVotes++;
       }
     }
+
+    const avgParticipationRate = proposalsWithVotes > 0
+      ? participationSum / proposalsWithVotes
+      : undefined;
 
     // Collect black swan metrics if available
     let blackSwanMetrics: { blackSwanActive?: boolean; blackSwanCount?: number; blackSwanSeverity?: number } = {};
@@ -323,7 +329,7 @@ export class SimpleDataCollector implements DataCollectorData {
       memberCount: dao.members.length,
       proposalCount: dao.proposals.length,
       projectCount: dao.projects.length,
-      tokenPrice: price,
+      tokenPrice: safePrice,
       treasuryFunds: dao.treasury.funds,
     });
 

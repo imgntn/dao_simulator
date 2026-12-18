@@ -5,6 +5,55 @@ import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { useAnalytics } from '@/components/analytics/AnalyticsProvider';
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
 
+import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
+
+const CURATED_SCENARIOS: Array<{
+  id: string;
+  label: string;
+  desc: string;
+  patch: Partial<BrowserSimConfig>;
+}> = [
+  {
+    id: 'whale-capture',
+    label: 'Whale Capture Crisis',
+    desc: '6 governance whales vs. quadratic + 15% power cap defense',
+    patch: { daoId: 'generic', governanceRule: 'quadratic', numGovernanceWhales: 6, votePowerCapFraction: 0.15, governanceQuorumPercentage: 0.15, seed: 101 },
+  },
+  {
+    id: 'futarchy-lab',
+    label: 'Futarchy Lab (LMSR)',
+    desc: 'Prediction market YES/NO prices decide proposals',
+    patch: { daoId: 'generic', votingMechanism: 'futarchy', governanceRule: 'futarchy', forumEnabled: true, seed: 202 },
+  },
+  {
+    id: 'liquid-apathy',
+    label: 'Apathy + Liquid Rescue',
+    desc: 'High passive base with 3-hop decaying delegation',
+    patch: { daoId: 'generic', governanceRule: 'majority', numPassiveMembers: 24, numDelegators: 10, delegationMaxDepth: 3, delegationDecayPerHop: 0.15, seed: 303 },
+  },
+  {
+    id: 'black-swan-crunch',
+    label: 'Black Swan Crunch',
+    desc: 'Scheduled market crash + exploit shock test',
+    patch: {
+      daoId: 'aave',
+      useRealGovernance: true,
+      blackSwanEnabled: true,
+      scheduledBlackSwans: [
+        { step: 60, category: 'market_crash', severity: 0.7 },
+        { step: 140, category: 'exploit', severity: 0.8 },
+      ],
+      seed: 404,
+    },
+  },
+  {
+    id: 'optimism-twin',
+    label: 'Optimism Bicameral',
+    desc: 'Real digital twin governance + adaptive RL agents',
+    patch: { daoId: 'optimism', useRealGovernance: true, learningEnabled: true, forumEnabled: true, seed: 505 },
+  },
+];
+
 const EVENT_CATEGORIES = [
   { value: 'exploit', label: 'Smart Contract Exploit', color: '#ef4444' },
   { value: 'regulatory', label: 'Regulatory Action', color: '#f97316' },
@@ -17,6 +66,15 @@ const EVENT_CATEGORIES = [
 export function ScenarioBuilder() {
   const config = useSimulationStore(s => s.config);
   const updateConfig = useSimulationStore(s => s.updateConfig);
+  const reset = useSimulationStore(s => s.reset);
+  const applyCurated = useCallback(
+    (patch: Partial<BrowserSimConfig>) => {
+      const next: BrowserSimConfig = { ...config, ...patch };
+      updateConfig(next);
+      reset();
+    },
+    [config, updateConfig, reset]
+  );
   const { trackEvent } = useAnalytics();
 
   const totalSteps = config.totalSteps;
@@ -47,6 +105,89 @@ export function ScenarioBuilder() {
 
   return (
     <div className="px-4 pb-3 space-y-3">
+      {/* Curated Governance Scenarios */}
+      <div className="space-y-1.5">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sim-text-dim)]">
+          Curated Governance Drills
+        </div>
+        <div className="grid grid-cols-1 gap-1">
+          {CURATED_SCENARIOS.map(sc => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => applyCurated(sc.patch)}
+              className="text-left rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] hover:border-[var(--sim-accent)] px-2.5 py-1.5 transition-colors"
+            >
+              <div className="text-[11px] font-medium text-[var(--sim-text)]">{sc.label}</div>
+              <div className="text-[10px] text-[var(--sim-text-dim)]">{sc.desc}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Advanced Governance Mechanics & Adaptive RL */}
+      <div className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] p-2.5 space-y-2 text-[11px]">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--sim-text-dim)]">
+          Advanced Mechanics &amp; RL
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[var(--sim-text-muted)]">Voting Mechanism</span>
+          <select
+            value={config.votingMechanism ?? 'standard'}
+            onChange={e => updateConfig({ votingMechanism: e.target.value as BrowserSimConfig['votingMechanism'] })}
+            className="rounded border border-[var(--sim-border)] bg-[var(--sim-bg)] px-2 py-0.5 text-[11px] text-[var(--sim-text)]"
+          >
+            <option value="standard">Standard Rule</option>
+            <option value="ranked_choice">Ranked Choice (IRV)</option>
+            <option value="futarchy">Futarchy (LMSR Market)</option>
+          </select>
+        </div>
+        <label className="flex items-center justify-between gap-2 cursor-pointer">
+          <span className="text-[var(--sim-text-muted)]">Twin Real Governance</span>
+          <input
+            type="checkbox"
+            checked={config.useRealGovernance ?? (config.daoId !== 'generic')}
+            onChange={e => updateConfig({ useRealGovernance: e.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-2 cursor-pointer">
+          <span className="text-[var(--sim-text-muted)]">Adaptive RL Agents (Q-Learning)</span>
+          <input
+            type="checkbox"
+            checked={Boolean(config.learningEnabled)}
+            onChange={e => updateConfig({ learningEnabled: e.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-2">
+          <span className="text-[var(--sim-text-muted)]">
+            Vote Power Cap ({Math.round((config.votePowerCapFraction ?? 0) * 100)}%)
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={50}
+            step={5}
+            value={Math.round((config.votePowerCapFraction ?? 0) * 100)}
+            onChange={e => updateConfig({ votePowerCapFraction: Number(e.target.value) / 100 })}
+            className="w-24 accent-[var(--sim-accent-ring)]"
+          />
+        </label>
+        <label className="flex items-center justify-between gap-2">
+          <span className="text-[var(--sim-text-muted)]">
+            Delegation Decay ({Math.round((config.delegationDecayPerHop ?? 0) * 100)}%/hop)
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={50}
+            step={5}
+            value={Math.round((config.delegationDecayPerHop ?? 0) * 100)}
+            onChange={e => updateConfig({ delegationDecayPerHop: Number(e.target.value) / 100 })}
+            className="w-24 accent-[var(--sim-accent-ring)]"
+          />
+        </label>
+      </div>
+
       {/* Timeline visualization */}
       <div className="relative h-8 bg-[var(--sim-surface)] rounded border border-[var(--sim-border)]">
         {/* Step markers */}

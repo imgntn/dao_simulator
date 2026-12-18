@@ -258,15 +258,16 @@ export function CanvasVisualLayer({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let raf = 0;
-    const resize = () => {
+    const handleResize = () => {
       const metrics = resizeCanvas(canvas);
       metricsRef.current = metrics;
       drawCanvas(canvas, sceneRef.current, effectiveLabelsVisible);
-      raf = requestAnimationFrame(resize);
     };
-    raf = requestAnimationFrame(resize);
-    return () => cancelAnimationFrame(raf);
+
+    handleResize();
+    const ro = new ResizeObserver(handleResize);
+    ro.observe(canvas);
+    return () => ro.disconnect();
   }, [drawCanvas, effectiveLabelsVisible]);
 
   return (
@@ -283,10 +284,12 @@ export function CanvasVisualLayer({
 }
 
 function resizeCanvas(canvas: HTMLCanvasElement): CanvasMetrics {
-  const rect = canvas.getBoundingClientRect();
+  // Use unscaled layout dimensions (clientWidth/clientHeight) capped to prevent GPU OOM at high zoom
+  const cssW = canvas.clientWidth || canvas.getBoundingClientRect().width;
+  const cssH = canvas.clientHeight || canvas.getBoundingClientRect().height;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const width = Math.max(1, Math.round(rect.width * dpr));
-  const height = Math.max(1, Math.round(rect.height * dpr));
+  const width = Math.min(2048, Math.max(1, Math.round(cssW * dpr)));
+  const height = Math.min(2048, Math.max(1, Math.round(cssH * dpr)));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;

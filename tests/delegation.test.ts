@@ -29,6 +29,34 @@ describe('DelegationResolver', () => {
       expect(power).toBe(150); // 100 tokens + 50 staked
     });
 
+    it('should apply a binding voting-power cap to effective vote weight', () => {
+      simulation.dao.votingPowerPolicy.capFraction = 0.01;
+      const whale = new DAOMember('whale', simulation, 900, 10, 'North America');
+      const smallHolder = new DAOMember('small-holder', simulation, 100, 10, 'Europe');
+      simulation.dao.addMember(whale);
+      simulation.dao.addMember(smallHolder);
+      expect(simulation.dao.votingPowerPolicy.capFraction).toBe(0.01);
+      const totalVotingPower = simulation.dao.getTotalVotingPower();
+
+      const proposal = new Proposal(
+        simulation.dao,
+        whale.uniqueId,
+        'Capped vote',
+        'Verify that a binding cap changes effective power',
+        1000,
+        100,
+        'governance',
+      );
+      proposal.uniqueId = 'binding-cap-test';
+      simulation.dao.proposals.push(proposal);
+      proposal.takeVotingPowerSnapshot();
+
+      whale.voteOnProposal(proposal);
+
+      expect(DelegationResolver.resolveVotingPower(whale)).toBe(900);
+      expect(whale.votes.get(proposal.uniqueId)?.weight).toBe(totalVotingPower * 0.01);
+    });
+
     it('should include direct delegation in voting power', () => {
       const delegator = new DAOMember('delegator', simulation, 100, 10, 'North America');
       const delegate = new DAOMember('delegate', simulation, 50, 10, 'Europe');

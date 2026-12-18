@@ -13,6 +13,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { playSanctumTone } from '@/lib/browser/sanctum-audio';
 import { useBranchStore } from '@/lib/browser/branch-store';
 import type { PerformanceAverages, SanctumRendererMode, SanctumRendererStats, ThreeRendererStats, VisualSceneDrawStats } from '@/lib/browser/renderer-stats';
 import { averagePerformanceSamples, getPerformanceHealth } from '@/lib/browser/renderer-stats';
@@ -1293,6 +1294,14 @@ function TimelineScrubber() {
           />
         )}
         <input type="range" min={0} max={maxIdx} value={currentIdx} onChange={handleSlider}
+          onDoubleClick={() => {
+            const targetStep = history[currentIdx]?.step ?? 0;
+            const note = window.prompt(`Add timeline annotation at step ${targetStep}:`);
+            if (note && note.trim()) {
+              useSimulationStore.getState().addAnnotation(targetStep, note.trim());
+            }
+          }}
+          title="Drag to scrub · Double-click to add annotation"
           className="relative z-10 w-full cursor-pointer opacity-80"
           style={{ accentColor: MG }}
           aria-label="Timeline position"
@@ -1635,7 +1644,22 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
 
   const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
-    setZoom(z => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z * (e.deltaY < 0 ? 1.12 : 0.89))));
+    const el = containerRef.current;
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    setZoom(prevZoom => {
+      const nextZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, prevZoom * factor));
+      if (el && nextZoom !== prevZoom) {
+        const rect = el.getBoundingClientRect();
+        const cx = e.clientX - rect.left - rect.width / 2;
+        const cy = e.clientY - rect.top - rect.height / 2;
+        const ratio = nextZoom / prevZoom;
+        setPan(p => ({
+          x: Math.max(-600, Math.min(600, cx - (cx - p.x) * ratio)),
+          y: Math.max(-420, Math.min(420, cy - (cy - p.y) * ratio)),
+        }));
+      }
+      return nextZoom;
+    });
   }, []);
 
   useEffect(() => {
@@ -1648,9 +1672,9 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement | null;
     if (target?.closest('button,input,select,textarea,a,[data-ui-interactive]')) return;
-    if (zoom <= 1) return;
     dragStart.current = { mx: e.clientX, my: e.clientY, px: pan.x, py: pan.y };
-  }, [zoom, pan]);
+    setIsPanning(true);
+  }, [pan]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     if (!dragStart.current) return;
@@ -1665,7 +1689,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
     });
   }, []);
 
-  const handleMouseUp = useCallback(() => { dragStart.current = null; }, []);
+  const handleMouseUp = useCallback(() => { dragStart.current = null; setIsPanning(false); }, []);
 
   useEffect(() => {
     return () => {
@@ -1695,6 +1719,11 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const handleTouchEnd = useCallback(() => { lastTouchDist.current = null; }, []);
 
   // ── Ceremony tracking ──────────────────────────────────────────
+  const [showPerfHud, setShowPerfHud] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const [momentBanner, setMomentBanner] = useState<{ text: string; tone: 'gold' | 'rose' | 'storm'; step: number } | null>(null);
+  const lastBannerStepRef = useRef(-1);
   const [ceremonies, setCeremonies] = useState<Map<string, number>>(new Map());
 
   useEffect(() => {
@@ -1766,10 +1795,17 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
       setHoveredAgent(null);
       return;
     }
+    if (event.key === 'P' && event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setShowPerfHud(v => !v);
+      return;
+    }
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     const agents = snapshot.agents;
     if (agents.length === 0) return;
     event.preventDefault();
+    event.stopPropagation();
     const currentIdx = inspectedAgentId ? agents.findIndex(agent => agent.id === inspectedAgentId) : -1;
     const direction = event.key === 'ArrowRight' ? 1 : -1;
     const nextIdx = currentIdx < 0 ? 0 : (currentIdx + direction + agents.length) % agents.length;
@@ -1781,6 +1817,22 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
        ?? snapshot.proposals[snapshot.proposals.length - 1]
        ?? null)
     : null;
+
+useEffect(() => {
+    if (!snapshot || snapshot.step === lastBannerStepRef.current) return;
+    const notable = [...snapshot.recentEvents]
+      .reverse()
+      .find(e => e.step === snapshot.step && (e.type === 'black_swan' || e.type === 'proposal_approved' || e.type === 'proposal_rejected'));
+    if (!notable) return;
+    lastBannerStepRef.current = snapshot.step;
+    const tone = notable.type === 'black_swan' ? 'storm' : notable.type === 'proposal_approved' ? 'gold' : 'rose';
+    setMomentBanner({ text: notable.message, tone, step: notable.step });
+    if (audioEnabled) {
+      playSanctumTone(notable.type === 'black_swan' ? 'black_swan' : notable.type === 'proposal_approved' ? 'approved' : 'rejected');
+    }
+    const timer = window.setTimeout(() => setMomentBanner(curr => curr?.step === notable.step ? null : curr), 3400);
+    return () => window.clearTimeout(timer);
+  }, [snapshot, audioEnabled]);
 
   // ── Null state ─────────────────────────────────────────────────
   if (!snapshot) {
@@ -1794,7 +1846,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
     );
   }
 
-  const isDragging = zoom > 1;
+    const isDragging = isPanning;
 
   return (
     <div
@@ -1805,7 +1857,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
       style={{
         fontFamily: 'Georgia, serif',
         background: CAVE_BG,
-        cursor: isDragging && dragStart.current ? 'grabbing' : isDragging ? 'grab' : 'default',
+        cursor: isDragging ? 'grabbing' : 'grab',
       }}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
@@ -1890,18 +1942,64 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
 
       {/* HTML overlays — outside zoom wrapper so they stay crisp */}
       <HeaderOverlay snap={snapshot} />
-      <PerformanceHud
-        snapshot={snapshot}
-        zoom={zoom}
-        labelsVisible={labelsVisible}
-        showDelegations={showDelegations}
-        quality={quality}
-        onQualityChange={setQuality}
-        rendererMode={rendererMode}
-        onRendererModeChange={setRendererMode}
-        threeAvailable={threeAvailable}
-        visualStats={visualStats}
-      />
+      {showPerfHud ? (
+        <PerformanceHud
+          snapshot={snapshot}
+          zoom={zoom}
+          labelsVisible={labelsVisible}
+          showDelegations={showDelegations}
+          quality={quality}
+          onQualityChange={setQuality}
+          rendererMode={rendererMode}
+          onRendererModeChange={setRendererMode}
+          threeAvailable={threeAvailable}
+          visualStats={visualStats}
+        />
+      ) : null}
+      {/* Compact corner toggles for Perf HUD & Opt-in Chimes */}
+      <div className="pointer-events-auto absolute left-3 top-14 z-30 flex items-center gap-1.5" data-ui-interactive>
+        <button
+          type="button"
+          onClick={() => setShowPerfHud(v => !v)}
+          className="rounded border px-2 py-0.5 text-[10px] font-mono transition-colors"
+          style={{
+            borderColor: showPerfHud ? MG_LT : 'rgba(196,144,32,0.3)',
+            background: 'rgba(10,6,24,0.78)',
+            color: showPerfHud ? MG_LT : 'rgba(232,192,80,0.65)',
+          }}
+          title="Toggle Renderer Telemetry HUD (Shift+P)"
+        >
+          {showPerfHud ? 'Hide HUD' : 'Perf HUD'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setAudioEnabled(v => !v)}
+          className="rounded border px-2 py-0.5 text-[10px] font-mono transition-colors"
+          style={{
+            borderColor: audioEnabled ? MG_LT : 'rgba(196,144,32,0.3)',
+            background: 'rgba(10,6,24,0.78)',
+            color: audioEnabled ? MG_LT : 'rgba(232,192,80,0.65)',
+          }}
+          title="Toggle subtle governance chimes (opt-in)"
+          aria-pressed={audioEnabled}
+        >
+          {audioEnabled ? 'Sound On' : 'Sound Off'}
+        </button>
+      </div>
+      {momentBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 rounded-full border px-4 py-1 text-xs font-mono shadow-lg backdrop-blur-sm transition-opacity"
+          style={{
+            borderColor: momentBanner.tone === 'storm' ? '#e85858' : momentBanner.tone === 'gold' ? '#e8c050' : '#d48090',
+            background: momentBanner.tone === 'storm' ? 'rgba(60,12,18,0.88)' : 'rgba(16,10,32,0.88)',
+            color: momentBanner.tone === 'storm' ? '#ffd0d0' : momentBanner.tone === 'gold' ? '#ffe89c' : '#f4c0c8',
+          }}
+        >
+          Step {momentBanner.step} · {momentBanner.text}
+        </div>
+      )}
       {!focusMode && <VisualLegend />}
       <HoverTooltip agent={hoveredAgent} />
       {!focusMode && <FireLog events={snapshot.recentEvents} />}

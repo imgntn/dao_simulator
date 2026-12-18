@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
 import { ControlPanel } from './ControlPanel';
 import { MetricsDashboard } from './dashboard/MetricsDashboard';
@@ -37,12 +39,28 @@ function AgentSummary({ agents }: { agents: AgentSnapshot[] }) {
 
 export function MobileSimView() {
   const snapshot = useActiveSnapshot();
+  const pathname = usePathname();
+  const locale = pathname?.split('/')[1] || 'en';
 
   return (
     <div data-sim-root className="flex flex-col min-h-screen bg-[var(--sim-bg)] text-[var(--sim-text)]">
       {/* Top bar */}
       <div className="sticky top-0 z-20 flex items-center justify-between border-b border-[var(--sim-border)] bg-[var(--sim-bg)] px-3 py-2">
-        <span className="text-sm font-semibold text-[var(--sim-text)]">Simulation</span>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/${locale}`}
+            className="text-xs font-medium text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
+          >
+            ← Home
+          </Link>
+          <span className="text-sm font-semibold text-[var(--sim-text)]">Sanctum</span>
+          <Link
+            href={`/${locale}/health`}
+            className="text-[11px] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
+          >
+            Twins
+          </Link>
+        </div>
         <div className="flex items-center gap-1.5">
           <ThemeToggle />
           <ShareButton />
@@ -88,7 +106,7 @@ export function MobileSimView() {
         {snapshot && snapshot.proposals.length > 0 && (
           <CollapsiblePanel id="mobile-proposals" title="Proposals">
             <div className="space-y-1.5">
-              {snapshot.proposals
+              {[...snapshot.proposals]
                 .sort((a, b) => {
                   if (a.status === 'open' && b.status !== 'open') return -1;
                   if (b.status === 'open' && a.status !== 'open') return 1;

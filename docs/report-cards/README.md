@@ -31,3 +31,4 @@ Use `+` and `-` when the area sits near a boundary.
 | 2026-05-09 | [Harder-A Reassessment](2026-05-09-harder-a-reassessment.md) | `fcf24c409` | Recalibrates the former A grades into B baselines and defines the new harder-A acceptance evidence. |
 | 2026-05-09 | [Straight-A Readiness](2026-05-09-straight-a-readiness.md) | `fcf24c409` | Regraded as the B baseline under the harder scale: useful foundations, but not yet budgeted, replayable, or visual-regression protected. |
 | 2026-05-08 | [Sanctum Performance & UX Baseline](2026-05-08-sanctum-performance-ux.md) | `f11f274b3` | First versioned report card after Three.js renderer, demand rendering, hot-path cleanup, and timing HUD work. |
+| 2026-08-19 | [Current-Model Overhaul](2026-08-19-model-overhaul.md) | working tree | Resets the research spine around a smaller current-model product and evidence loop. |

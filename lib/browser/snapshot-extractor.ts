@@ -13,14 +13,44 @@ import type {
   ProposalSnapshot,
   BlackSwanSnapshot,
   SimulationEvent,
+  LearningMetricsSnapshot,
+  GovernanceExtrasSnapshot,
 } from './worker-protocol';
 
 /** Per-agent token history ring buffer (kept in worker scope) */
 const tokenHistories = new Map<string, number[]>();
 const TOKEN_HISTORY_SIZE = 20;
+const MAX_RESOLVED_PROPOSALS_IN_SNAPSHOT = 40;
+
+/**
+ * Normalize an agent's class/role name to canonical snake_case so lookups in
+ * visual-layout-worker and UI remain consistent even when class names are
+ * PascalCase or minified in production bundles.
+ */
+export function normalizeAgentType(member: {
+  uniqueId: string;
+  constructor?: { name?: string };
+  agentType?: string;
+}): string {
+  if (typeof member.agentType === 'string' && member.agentType.length > 0) {
+    return member.agentType;
+  }
+  const raw = member.constructor?.name ?? '';
+  // If minified (1-2 chars), infer from uniqueId prefix (e.g. "developer_0", "governance_whale_1")
+  if (raw.length <= 2) {
+    const inferred = member.uniqueId.replace(/_\d+$/, '').replace(/^custom_/i, '');
+    if (inferred.length > 0) return inferred.toLowerCase();
+  }
+  return raw
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .toLowerCase();
+}
 
 export function recordTokenHistory(members: DAOMember[]): void {
+  const activeIds = new Set<string>();
   for (const m of members) {
+    activeIds.add(m.uniqueId);
     let hist = tokenHistories.get(m.uniqueId);
     if (!hist) {
       hist = [];
@@ -31,6 +61,14 @@ export function recordTokenHistory(members: DAOMember[]): void {
       hist.shift();
     }
   }
+  // Prune departed agents to keep memory bounded
+  if (tokenHistories.size > activeIds.size + 32) {
+    for (const id of tokenHistories.keys()) {
+      if (!activeIds.has(id)) {
+        tokenHistories.delete(id);
+      }
+    }
+  }
 }
 
 export function clearTokenHistories(): void {
@@ -39,7 +77,7 @@ export function clearTokenHistories(): void {
 
 /**
  * Extract a snapshot from the current simulation state.
- * Designed to be fast — no deep cloning, just reads scalar values.
+ * Designed to be fast — no deep cloning, bounded payload size.
  */
 export function extractSnapshot(
   sim: DAOSimulation,
@@ -49,37 +87,55 @@ export function extractSnapshot(
   const members = dao.members;
   const proposals = dao.proposals;
 
-  // Record token histories
+  // Record token histories and prune departed agents
   recordTokenHistory(members as unknown as DAOMember[]);
 
-  // Agent snapshots
-  const agents: AgentSnapshot[] = members.map(m => ({
-    id: m.uniqueId,
-    type: m.constructor.name,
-    tokens: m.tokens,
-    reputation: m.reputation,
-    optimism: m.optimism,
-    stakedTokens: m.stakedTokens,
-    oppositionBias: m.oppositionBias,
-    lastVote: getLastVote(m),
-    voterFatigue: m.voterFatigue,
-    lastVoteStep: m.lastVoteStep,
-    delegateTo: m.representative?.uniqueId ?? null,
-    totalVotesCast: m.votes.size,
-    tokenHistory: tokenHistories.get(m.uniqueId) ?? [],
-  }));
+  // Agent snapshots + delegation/learning rollups in one pass
+  let activeDelegations = 0;
+  const agents: AgentSnapshot[] = members.map(m => {
+    const delegateTo = m.representative?.uniqueId ?? null;
+    if (delegateTo) activeDelegations++;
+    return {
+      id: m.uniqueId,
+      type: normalizeAgentType(m as unknown as { uniqueId: string; constructor?: { name?: string }; agentType?: string }),
+      tokens: m.tokens,
+      reputation: m.reputation,
+      optimism: m.optimism,
+      stakedTokens: m.stakedTokens,
+      oppositionBias: m.oppositionBias,
+      lastVote: getLastVote(m),
+      voterFatigue: m.voterFatigue,
+      lastVoteStep: m.lastVoteStep,
+      delegateTo,
+      totalVotesCast: m.votes.size,
+      tokenHistory: tokenHistories.get(m.uniqueId) ?? [],
+    };
+  });
 
-  // Proposal snapshots
-  const proposalSnapshots: ProposalSnapshot[] = proposals.map(p => ({
-    id: p.uniqueId,
-    status: p.status,
-    votesFor: p.votesFor,
-    votesAgainst: p.votesAgainst,
-    type: p.type,
-    creationStep: p.creationTime,
-    fundingGoal: p.fundingGoal,
-    totalVoters: p.votes.size,
-  }));
+  // Bounded proposal snapshots: all open proposals + most recent resolved proposals
+  const openProposals: ProposalSnapshot[] = [];
+  const resolvedProposals: ProposalSnapshot[] = [];
+  for (const p of proposals) {
+    const dto: ProposalSnapshot = {
+      id: p.uniqueId,
+      status: p.status,
+      votesFor: p.votesFor,
+      votesAgainst: p.votesAgainst,
+      type: p.type,
+      creationStep: p.creationTime,
+      fundingGoal: p.fundingGoal,
+      totalVoters: p.votes.size,
+    };
+    if (p.status === 'open') {
+      openProposals.push(dto);
+    } else {
+      resolvedProposals.push(dto);
+    }
+  }
+  const proposalSnapshots = [
+    ...openProposals,
+    ...resolvedProposals.slice(-MAX_RESOLVED_PROPOSALS_IN_SNAPSHOT),
+  ];
 
   // Black swan state
   const blackSwan: BlackSwanSnapshot = {
@@ -92,6 +148,8 @@ export function extractSnapshot(
 
   // Aggregate metrics from data collector
   const lastEntry = getLastDataEntry(sim);
+  const learningMetrics = extractLearningMetrics(sim);
+  const governanceExtras = extractGovernanceExtras(sim, activeDelegations);
 
   // Token price
   const tokenPrice = dao.treasury.tokenPrices.get(dao.getPrimaryTokenSymbol()) ?? 1;
@@ -103,7 +161,7 @@ export function extractSnapshot(
     treasuryFunds,
     memberCount: members.length,
     proposalCount: proposals.length,
-    openProposalCount: proposals.filter(p => p.status === 'open').length,
+    openProposalCount: openProposals.length,
     gini: lastEntry?.gini ?? 0,
     agents,
     proposals: proposalSnapshots,
@@ -115,6 +173,8 @@ export function extractSnapshot(
     avgParticipationRate: lastEntry?.avgParticipationRate ?? 0,
     forumTopics: lastEntry?.forumTopics ?? 0,
     forumPosts: lastEntry?.forumPosts ?? 0,
+    learningMetrics,
+    governanceExtras,
   };
 }
 
@@ -127,6 +187,85 @@ function getLastVote(member: { votes: Map<string, { vote: boolean | 'abstain'; w
     }
   }
   return lastVote;
+}
+
+function extractLearningMetrics(sim: DAOSimulation): LearningMetricsSnapshot | undefined {
+  const dc = sim.dataCollector as unknown as {
+    learningHistory?: Array<{
+      agentCount?: number;
+      avgReward?: number;
+      avgExploration?: number;
+      totalQTableSize?: number;
+    }>;
+  } | null;
+  const hist = dc?.learningHistory;
+  if (!hist || hist.length === 0) return undefined;
+  const latest = hist[hist.length - 1];
+  if (!latest || !latest.agentCount) return undefined;
+  return {
+    agentCount: latest.agentCount,
+    avgReward: latest.avgReward ?? 0,
+    avgExplorationRate: latest.avgExploration ?? 0,
+    totalQTableEntries: latest.totalQTableSize ?? 0,
+  };
+}
+
+function extractGovernanceExtras(
+  sim: DAOSimulation,
+  activeDelegations: number
+): GovernanceExtrasSnapshot {
+  const dao = sim.dao as unknown as {
+    governanceRuleName?: string;
+    timelock?: { queuedTransactions?: Map<string, unknown> };
+    voteEscrow?: { getTotalLocked?: () => number };
+    treasury?: { funds?: number };
+  };
+  const gp = (sim as unknown as {
+    governanceProcessor?: {
+      getStats?: () => {
+        timelockQueued?: number;
+        rageQuitCount?: number;
+      };
+    };
+    useRealGovernance?: boolean;
+    governanceRule?: {
+      activeMarkets?: Map<string, { getYesPrice?: () => number; getNoPrice?: () => number; totalVolume?: number }>;
+    };
+  });
+
+  const gpStats = gp.governanceProcessor?.getStats?.();
+  const timelockQueueCount = gpStats?.timelockQueued ?? dao.timelock?.queuedTransactions?.size ?? 0;
+  const rageQuitCount = gpStats?.rageQuitCount ?? 0;
+
+  let veLockedRatio = 0;
+  const totalLocked = dao.voteEscrow?.getTotalLocked?.() ?? 0;
+  const totalSupply = sim.dao.members.reduce((sum, m) => sum + m.tokens + m.stakedTokens, 0);
+  if (totalLocked > 0 && totalSupply > 0) {
+    veLockedRatio = Math.min(1, totalLocked / (totalSupply + totalLocked));
+  }
+
+  let predictionMarket: GovernanceExtrasSnapshot['predictionMarket'];
+  const markets = gp.governanceRule?.activeMarkets;
+  if (markets && markets.size > 0) {
+    const first = markets.values().next().value;
+    if (first && typeof first.getYesPrice === 'function' && typeof first.getNoPrice === 'function') {
+      predictionMarket = {
+        yesPrice: first.getYesPrice(),
+        noPrice: first.getNoPrice(),
+        volume: first.totalVolume ?? 0,
+      };
+    }
+  }
+
+  return {
+    governanceRule: dao.governanceRuleName ?? sim.governanceRuleName ?? 'majority',
+    useRealGovernance: Boolean(gp.useRealGovernance),
+    timelockQueueCount,
+    rageQuitCount,
+    veLockedRatio,
+    activeDelegations,
+    predictionMarket,
+  };
 }
 
 /** Get the most recent data collector entry */

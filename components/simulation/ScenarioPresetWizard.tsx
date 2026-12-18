@@ -101,10 +101,28 @@ const COUNT_KEYS: Array<keyof BrowserSimConfig> = [
   'numStakers',
 ];
 
+const DEFAULT_BASE_COUNTS: Partial<Record<(typeof COUNT_KEYS)[number], number>> = {
+  numDevelopers: 6,
+  numInvestors: 8,
+  numTraders: 6,
+  numDelegators: 6,
+  numProposalCreators: 4,
+  numValidators: 4,
+  numPassiveMembers: 10,
+  numGovernanceExperts: 3,
+  numGovernanceWhales: 2,
+  numRiskManagers: 2,
+  numSpeculators: 4,
+  numStakers: 5,
+};
+
 function scaleAgentCounts(config: BrowserSimConfig, scale: number): Partial<BrowserSimConfig> {
+  if (scale === 1 && COUNT_KEYS.every(k => config[k] === undefined)) {
+    return {};
+  }
   const next: Partial<BrowserSimConfig> = {};
   for (const key of COUNT_KEYS) {
-    const value = config[key];
+    const value = config[key] ?? DEFAULT_BASE_COUNTS[key];
     if (typeof value === 'number') {
       next[key] = Math.max(0, Math.round(value * scale)) as never;
     }
@@ -272,14 +290,30 @@ export function ScenarioPresetWizard({ onClose }: ScenarioPresetWizardProps) {
       reset();
     }
     if (autoStart) {
-      window.setTimeout(() => start(), 80);
+      const unsub = useSimulationStore.subscribe((state) => {
+        if (state.status === 'paused') {
+          unsub();
+          start();
+        }
+      });
     }
     onClose();
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" data-ui-interactive>
-      <div className="w-full max-w-3xl overflow-hidden rounded border bg-[var(--sim-bg)] text-[var(--sim-text)] shadow-2xl" style={{ borderColor: 'var(--sim-border)' }}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Scenario Presets"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      data-ui-interactive
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded border bg-[var(--sim-bg)] text-[var(--sim-text)] shadow-2xl"
+        style={{ borderColor: 'var(--sim-border)' }}
+      >
         <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: 'var(--sim-border)' }}>
           <div>
             <div className="text-sm font-semibold text-[var(--sim-text-secondary)]">Scenario Presets</div>

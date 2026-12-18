@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useTutorialStore } from '@/lib/browser/tutorial-store';
 
 interface Props {
@@ -9,6 +10,17 @@ interface Props {
 export function HelpOverlay({ onClose }: Props) {
   const startTutorial = useTutorialStore(s => s.start);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const handleTutorial = () => {
     onClose();
     startTutorial();
@@ -16,20 +28,25 @@ export function HelpOverlay({ onClose }: Props) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="help-dialog-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="relative bg-[var(--sim-surface)] border border-[var(--sim-border)] rounded-lg shadow-2xl max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto"
+        className="relative bg-[var(--sim-surface)] border border-[var(--sim-border)] rounded-lg shadow-2xl max-w-lg w-full mx-4 max-h-[85vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
         <div className="sticky top-0 bg-[var(--sim-surface)] flex items-center justify-between px-5 py-3 border-b border-[var(--sim-border)]">
-          <h2 className="text-base font-semibold text-[var(--sim-text)]">
+          <h2 id="help-dialog-title" className="text-base font-semibold text-[var(--sim-text)]">
             DAO Simulator — Help
           </h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close help dialog"
             className="text-[var(--sim-text-muted)] hover:text-[var(--sim-text)] text-lg leading-none px-1"
           >
             &times;
@@ -38,8 +55,8 @@ export function HelpOverlay({ onClose }: Props) {
 
         {/* Content */}
         <div className="px-5 py-4 space-y-5 text-sm text-[var(--sim-text-secondary)] leading-relaxed">
-          {/* Tutorial button */}
           <button
+            type="button"
             onClick={handleTutorial}
             className="w-full px-4 py-2 rounded bg-[var(--sim-accent-bold)] hover:bg-[var(--sim-accent-hover)] text-white text-sm font-medium"
           >
@@ -52,38 +69,37 @@ export function HelpOverlay({ onClose }: Props) {
               <li><b>Step</b> — advance exactly one tick while paused</li>
               <li><b>Speed</b> — adjust how fast ticks execute (1&times; &ndash; 60&times;)</li>
               <li><b>Reset</b> — restart with the current settings</li>
-              <li><b>Fork</b> — create a branch point for what-if analysis (when paused)</li>
+              <li><b>Fork</b> — create a counterfactual what-if branch from the current step</li>
             </ul>
           </Section>
 
           <Section title="The Sanctum">
-            <p>The Sanctum represents the DAO as a living governance hall. Each hall groups related agent roles:</p>
+            <p>The Sanctum depicts the DAO as a living subterranean governance hall:</p>
             <ul className="list-disc ml-4 space-y-1">
-              <li><b>Market Hall</b> — traders, investors, speculators, and market makers</li>
-              <li><b>Governance Hall</b> — proposal creators, voters, delegates, and validators</li>
-              <li><b>Workshop</b> — developers, artists, auditors, and service providers</li>
-              <li><b>Council Hall</b> — regulators, arbitrators, risk managers, and partners</li>
-              <li><b>Observatory</b> — collectors, stakers, and passive members</li>
+              <li><b>The Long Table</b> — governance stewards, proposal creators, delegates, and validators</li>
+              <li><b>The Cambium</b> — traders, investors, speculators, and market makers</li>
+              <li><b>The Stacks</b> — developers, auditors, artists, and service providers</li>
+              <li><b>Council Alcove</b> — regulators, arbitrators, risk managers, and whistleblowers</li>
+              <li><b>The Shallows</b> — collectors, stakers, and passive members</li>
             </ul>
           </Section>
 
-          <Section title="Visual Effects">
+          <Section title="Visual Storytelling">
             <ul className="list-disc ml-4 space-y-1">
-              <li><b>Vote Banners</b> — stewards raise color-coded banners after voting</li>
-              <li><b>Ceremony Walks</b> — recently voting stewards move toward the lectern</li>
-              <li><b>Treasury Pool</b> — the pool reflects DAO treasury health</li>
-              <li><b>Black Swan Weather</b> — rain and lightning mark crisis events</li>
-              <li><b>Fire Log</b> — recent proposals, votes, shocks, and treasury changes stream in-scene</li>
+              <li><b>Vote Banners &amp; Ceremonies</b> — voting stewards gather toward the altar with color-coded signals</li>
+              <li><b>Delegation Arcs</b> — glowing golden streams connect delegators to representatives</li>
+              <li><b>Black Swan Weather</b> — storm surges mark exogenous shocks and governance crises</li>
+              <li><b>Cave Chronicle</b> — click any event in the Event Feed to jump directly to that step</li>
             </ul>
           </Section>
 
-          <Section title="Analytics">
+          <Section title="Analytics &amp; Tools">
             <ul className="list-disc ml-4 space-y-1">
               <li><b>Export</b> — download simulation data as CSV, JSON, or events log</li>
-              <li><b>Annotations</b> — double-click timeline to add notes at specific steps</li>
-              <li><b>Metric Alerts</b> — set threshold alerts for any metric</li>
-              <li><b>Trend Lines</b> — toggle regression & moving average overlays on sparklines</li>
-              <li><b>Voting Heatmap</b> — visualize voting agreement between agent types</li>
+              <li><b>Annotations</b> — double-click the timeline scrubber to attach notes to specific steps</li>
+              <li><b>Compare &amp; Branch</b> — run paired-seed comparisons or fork counterfactual governance rules</li>
+              <li><b>Multi-Run</b> — execute fast headless Monte Carlo batches with 95% confidence intervals</li>
+              <li><b>Evidence Workbench</b> — inspect verified campaign findings and launch any condition into the Sanctum</li>
             </ul>
           </Section>
 
@@ -91,24 +107,12 @@ export function HelpOverlay({ onClose }: Props) {
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-mono">
               <Shortcut keys="Space" action="Play / Pause" />
               <Shortcut keys="&rarr; / ." action="Step forward" />
-              <Shortcut keys="R" action="Reset" />
+              <Shortcut keys="Shift+R" action="Reset simulation" />
               <Shortcut keys="1-5" action="Navigate to hall" />
-              <Shortcut keys="Esc" action="Deselect / close" />
-              <Shortcut keys="L" action="Go to LIVE" />
+              <Shortcut keys="Esc" action="Close dialog / exit time-travel" />
+              <Shortcut keys="L" action="Jump to LIVE" />
               <Shortcut keys="?" action="Toggle help" />
             </div>
-          </Section>
-
-          <Section title="Controls">
-            <ul className="list-disc ml-4 space-y-1">
-              <li><b>DAO Preset</b> — switch between calibrated DAOs (Uniswap, Aave, etc.)</li>
-              <li><b>Governance Rule</b> — change how proposals are decided</li>
-              <li><b>Apply Live</b> — inject governance changes without resetting</li>
-              <li><b>Forum</b> — toggle the discussion forum that influences voting</li>
-              <li><b>Black Swans</b> — inject market crashes, exploits, or regulatory events</li>
-              <li><b>Custom Agent</b> — inject agents with custom parameters</li>
-              <li><b>Multi-Run</b> — run N simulations for statistical confidence intervals</li>
-            </ul>
           </Section>
         </div>
       </div>

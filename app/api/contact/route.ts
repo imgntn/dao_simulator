@@ -68,8 +68,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, dev: true }, { headers: noStoreHeaders() });
   }
 
+  const transport = createTransport();
   try {
-    const transport = createTransport();
     await transport.sendMail({
       from: `"DAO Simulator Contact" <${process.env.SMTP_USER}>`,
       replyTo: `"${name}" <${email}>`,
@@ -89,5 +89,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error('[Contact Form] Send failed:', err);
     return NextResponse.json({ error: 'Failed to send message' }, { status: 500, headers: noStoreHeaders() });
+  } finally {
+    transport.close();
   }
 }

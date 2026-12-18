@@ -20,16 +20,17 @@ export default async function ConsolePage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams?: Record<string, string | string[] | undefined>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale: rawLocale } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const locale: Locale = isValidLocale(rawLocale) ? rawLocale : defaultLocale;
   const m = getMessages(locale);
   const configs = listExperimentConfigs();
   const results = listResults();
-  const action = getParam(searchParams?.action);
-  const target = getParam(searchParams?.target);
-  const log = getParam(searchParams?.log);
+  const action = getParam(resolvedSearchParams?.action);
+  const target = getParam(resolvedSearchParams?.target);
+  const log = getParam(resolvedSearchParams?.log);
 
   return (
     <PageShell variant="console" locale={locale}>

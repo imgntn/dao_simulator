@@ -360,17 +360,19 @@ export class DAOMember implements Agent {
 
     let adjusted = weight;
 
-    if (policy.quadraticThreshold > 0 && adjusted > policy.quadraticThreshold) {
-      const excess = adjusted - policy.quadraticThreshold;
-      adjusted = policy.quadraticThreshold + Math.sqrt(excess);
-    }
-
+    // Apply share cap on raw voting power first so capFraction remains binding
+    // even when quadratic attenuation is also enabled.
     if (policy.capFraction > 0 && this.model?.dao) {
       const totalVotingPower = this.model.dao.getTotalVotingPower();
       const cap = totalVotingPower * policy.capFraction;
       if (cap > 0) {
         adjusted = Math.min(adjusted, cap);
       }
+    }
+
+    if (policy.quadraticThreshold > 0 && adjusted > policy.quadraticThreshold) {
+      const excess = adjusted - policy.quadraticThreshold;
+      adjusted = policy.quadraticThreshold + Math.sqrt(excess);
     }
 
     const penalty = this.getVelocityPenalty();

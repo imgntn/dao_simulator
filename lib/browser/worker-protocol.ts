@@ -1,14 +1,14 @@
 /**
  * Worker Protocol
  *
- * Message type definitions for main thread ↔ Web Worker communication.
+ * Message type definitions for main thread <-> Web Worker communication.
  * Uses structured clone via postMessage (~5-10KB per step snapshot).
  */
 
 import type { CalibrationProfile } from '../digital-twins/calibration-loader';
 
 // =============================================================================
-// SNAPSHOT TYPES (Worker → Main)
+// SNAPSHOT TYPES (Worker -> Main)
 // =============================================================================
 
 export interface AgentSnapshot {
@@ -62,6 +62,27 @@ export interface SimulationEvent {
   message: string;
 }
 
+export interface LearningMetricsSnapshot {
+  agentCount: number;
+  avgReward: number;
+  avgExplorationRate: number;
+  totalQTableEntries: number;
+}
+
+export interface GovernanceExtrasSnapshot {
+  governanceRule: string;
+  useRealGovernance: boolean;
+  timelockQueueCount: number;
+  rageQuitCount: number;
+  veLockedRatio: number;
+  activeDelegations: number;
+  predictionMarket?: {
+    yesPrice: number;
+    noPrice: number;
+    volume: number;
+  };
+}
+
 export interface SimulationSnapshot {
   step: number;
   tokenPrice: number;
@@ -81,11 +102,24 @@ export interface SimulationSnapshot {
   avgParticipationRate: number;
   forumTopics: number;
   forumPosts: number;
+  learningMetrics?: LearningMetricsSnapshot;
+  governanceExtras?: GovernanceExtrasSnapshot;
   perf?: {
     simStepMs: number;
     snapshotMs: number;
     totalStepMs: number;
   };
+}
+
+export interface BatchRunSummary {
+  step: number;
+  tokenPrice: number;
+  treasuryFunds: number;
+  gini: number;
+  memberCount: number;
+  proposalsApproved: number;
+  proposalsRejected: number;
+  avgParticipationRate: number;
 }
 
 // =============================================================================
@@ -110,10 +144,17 @@ export interface BrowserSimConfig {
   numRiskManagers?: number;
   numSpeculators?: number;
   numStakers?: number;
+  numSybilAttackers?: number;
+  numFlashLoanAttackers?: number;
   // Governance
   governanceRule?: string;
   governanceQuorumPercentage?: number;
   votePowerQuadraticThreshold?: number;
+  votePowerCapFraction?: number;
+  useRealGovernance?: boolean;
+  votingMechanism?: 'standard' | 'ranked_choice' | 'futarchy';
+  delegationMaxDepth?: number;
+  delegationDecayPerHop?: number;
   // Features
   forumEnabled?: boolean;
   blackSwanEnabled?: boolean;
@@ -124,7 +165,7 @@ export interface BrowserSimConfig {
 }
 
 // =============================================================================
-// MESSAGES (Main → Worker)
+// MESSAGES (Main -> Worker)
 // =============================================================================
 
 export type WorkerInMessage =
@@ -139,10 +180,22 @@ export type WorkerInMessage =
   | { type: 'dispose' }
   | { type: 'injectConfig'; changes: Partial<BrowserSimConfig> }
   | { type: 'injectAgent'; profile: CustomAgentProfile }
-  | { type: 'forkState' };
+  | { type: 'forkState' }
+  | {
+      type: 'runBatch';
+      config: BrowserSimConfig;
+      calibrationProfiles: Record<string, CalibrationProfile>;
+      marketData: Record<string, Array<{ step: number; price: number }>>;
+      steps: number;
+    }
+  | {
+      type: 'runToStep';
+      targetStep: number;
+      postForkChanges?: Partial<BrowserSimConfig>;
+    };
 
 // =============================================================================
-// MESSAGES (Worker → Main)
+// MESSAGES (Worker -> Main)
 // =============================================================================
 
 export type WorkerOutMessage =
@@ -151,4 +204,7 @@ export type WorkerOutMessage =
   | { type: 'stepComplete'; snapshot: SimulationSnapshot }
   | { type: 'error'; message: string; stack?: string }
   | { type: 'disposed' }
-  | { type: 'forkedState'; snapshot: SimulationSnapshot; config: BrowserSimConfig; step: number };
+  | { type: 'forkedState'; snapshot: SimulationSnapshot; config: BrowserSimConfig; step: number }
+  | { type: 'batchProgress'; step: number; totalSteps: number }
+  | { type: 'batchComplete'; summary: BatchRunSummary }
+  | { type: 'forkReady'; snapshot: SimulationSnapshot; step: number };

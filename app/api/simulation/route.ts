@@ -159,6 +159,12 @@ export async function GET(request: NextRequest) {
   const id = searchParams.get('id');
 
   if (id) {
+    if (!validateId(id)) {
+      return jsonResponse(
+        { error: 'Invalid simulation ID format' },
+        { status: 400 }
+      );
+    }
     const liveSimulation = getLiveSimulation(id);
     if (liveSimulation) {
       return jsonResponse({

@@ -40,6 +40,7 @@ import { acquireCampaignExecutionLock } from '../lib/research/campaign-lock';
 
 interface Arguments {
   campaignId: string;
+  modelTrack: string;
   configDir: string;
   artifactRoot: string;
   validationReport: string;
@@ -90,12 +91,16 @@ function parseArguments(argv: string[]): Arguments {
   }
   const campaignId = values.get('--campaign-id');
   if (!campaignId) throw new Error('--campaign-id is required');
+  const modelTrack = values.get('--model-track')
+    ?? process.env.DAO_SIMULATOR_MODEL_TRACK
+    ?? 'current-model-v2';
   const workers = Number(values.get('--workers') ?? 1);
   if (!Number.isInteger(workers) || workers <= 0) {
     throw new Error('--workers must be a positive integer');
   }
   return {
     campaignId,
+    modelTrack,
     configDir: values.get('--config-dir') ?? 'experiments/pilot',
     artifactRoot: values.get('--artifact-root') ?? 'artifacts',
     validationReport: values.get('--validation-report')
@@ -436,6 +441,7 @@ async function main(): Promise<void> {
     rootDir: repositoryRoot,
     outputRootDir: artifactRoot,
     campaignId: args.campaignId,
+    modelTrack: args.modelTrack,
     resolvedConfig,
     expectedRuns,
     workerCount: args.workers,

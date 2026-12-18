@@ -60,6 +60,22 @@ export function SiteHeader() {
             Simulate
           </Link>
 
+          {/* Digital Twins Health link */}
+          <Link
+            href={`/${locale}/health`}
+            className="hidden sm:flex items-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-warm)] px-3 py-1.5 text-sm font-medium text-[var(--text-body)] transition hover:border-[var(--accent-teal)] hover:text-[var(--accent-teal)]"
+          >
+            Digital Twins
+          </Link>
+
+          {/* Research Console link */}
+          <Link
+            href={`/${locale}/console`}
+            className="hidden md:flex items-center rounded-lg border border-[var(--border-default)] bg-[var(--surface-warm)] px-3 py-1.5 text-sm font-medium text-[var(--text-body)] transition hover:border-[var(--accent-teal)] hover:text-[var(--accent-teal)]"
+          >
+            Console
+          </Link>
+
           {/* Theme toggle */}
           <button
             type="button"

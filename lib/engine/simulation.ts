@@ -566,9 +566,12 @@ export class DAOSimulation extends Model {
     };
     this.dao.delegationLockSteps = config.delegation_lock_steps ?? settings.delegation_lock_steps;
 
-    // Configure enhanced delegation parameters
-    DelegationResolver.maxDepth = config.delegation_max_depth ?? settings.delegation_max_depth;
-    DelegationResolver.decayPerHop = config.delegation_decay_per_hop ?? settings.delegation_decay_per_hop;
+    // Configure enhanced delegation parameters (scoped to this DAO instance)
+    DelegationResolver.configureForDao(
+      this.dao.daoId,
+      config.delegation_max_depth ?? settings.delegation_max_depth,
+      config.delegation_decay_per_hop ?? settings.delegation_decay_per_hop
+    );
 
     // Initialize event logger
     if (this.eventLogging) {
@@ -2487,9 +2490,10 @@ export class DAOSimulation extends Model {
       this.randomStreams.get('membership'),
       () => this.agentManager.cullMembers()
     );
-    // Detect culled members
+    // Detect culled members (O(N) via Set instead of O(N^2))
+    const survivingIds = new Set(this.dao.members.map(m => m.uniqueId));
     for (const id of membersAfterAdd) {
-      if (!this.dao.members.some(m => m.uniqueId === id)) {
+      if (!survivingIds.has(id)) {
         this.eventBus.publish('member_left', {
           step: this.currentStep,
           memberId: id,
@@ -2819,6 +2823,74 @@ export class DAOSimulation extends Model {
           agents[i].learning!.mergeFrom(agents[j].learning!, mergeWeight);
         }
       }
+    }
+  }
+
+  /**
+   * Live runtime mutators for interactive simulation injection (browser worker / API).
+   */
+  setGovernanceRule(
+    ruleName: string,
+    overrides?: { quorumPercentage?: number; threshold?: number }
+  ): boolean {
+    const quorum = overrides?.quorumPercentage ?? this.dao.governanceQuorumPercentage;
+    const threshold = overrides?.threshold ?? this.dao.governanceApprovalThreshold;
+    const rule = getRule(ruleName, { quorumPercentage: quorum, threshold });
+    if (!rule) return false;
+    this.governanceRuleName = ruleName;
+    this.governanceRule = rule;
+    this.dao.governanceRuleName = ruleName;
+    this.dao.governanceQuorumPercentage = quorum;
+    this.dao.governanceApprovalThreshold = threshold;
+    return true;
+  }
+
+  setQuorumPercentage(quorumPercentage: number): void {
+    const clamped = Math.max(0.01, Math.min(1, quorumPercentage));
+    this.dao.governanceQuorumPercentage = clamped;
+    const updatedRule = getRule(this.governanceRuleName, {
+      quorumPercentage: clamped,
+      threshold: this.dao.governanceApprovalThreshold,
+    });
+    if (updatedRule) {
+      this.governanceRule = updatedRule;
+    }
+  }
+
+  setForumEnabled(enabled: boolean): void {
+    if (enabled && !this.forumSimulation) {
+      this.forumState = this.forumState ?? new ForumState();
+      this.forumSimulation = new ForumSimulation(
+        this.forumState,
+        this.calibrationProfile,
+        settings.forum_influence_weight
+      );
+      this.dataCollector.setForumState(this.forumState);
+    } else if (!enabled && this.forumSimulation) {
+      this.forumSimulation = null;
+    }
+  }
+
+  setBlackSwanEnabled(
+    enabled: boolean,
+    options?: { frequency?: number; severityScale?: number }
+  ): void {
+    if (enabled) {
+      if (this.blackSwanSchedule.length === 0) {
+        const bsSettings = {
+          black_swan_frequency: options?.frequency ?? settings.black_swan_frequency,
+          black_swan_severity_scale: options?.severityScale ?? settings.black_swan_severity_scale,
+          black_swan_categories: settings.black_swan_categories,
+          black_swan_scheduled_events: [],
+        };
+        this.blackSwanSchedule = withRandomSource(
+          this.randomStreams.get('shocks:schedule'),
+          () => generateBlackSwanSchedule(10000, bsSettings)
+        ).filter(e => e.step >= this.currentStep);
+      }
+    } else {
+      this.blackSwanSchedule = [];
+      this.activeBlackSwans = [];
     }
   }
 

@@ -27,6 +27,21 @@ export class DelegationResolver {
   static maxDepth: number = 0;
   /** Power decay per hop in delegation chain (0 = no decay, 0.1 = 10% per hop) */
   static decayPerHop: number = 0;
+  private static daoConfigs = new Map<string, { maxDepth: number; decayPerHop: number }>();
+
+  static configureForDao(daoId: string, maxDepth: number, decayPerHop: number): void {
+    this.daoConfigs.set(daoId, { maxDepth, decayPerHop });
+    this.votingPowerCache.clear();
+  }
+
+  static clearDaoConfig(daoId: string): void {
+    this.daoConfigs.delete(daoId);
+  }
+
+  private static getEffectiveConfig(daoId: string): { maxDepth: number; decayPerHop: number } {
+    const cfg = this.daoConfigs.get(daoId);
+    return cfg ?? { maxDepth: this.maxDepth, decayPerHop: this.decayPerHop };
+  }
 
   /**
    * Clear the voting power cache. Call this at step boundaries.
@@ -102,14 +117,16 @@ export class DelegationResolver {
     // Start with member's own voting power (tokens + staked tokens)
     let totalPower = member.tokens + member.stakedTokens;
 
+    const { maxDepth, decayPerHop } = this.getEffectiveConfig(member.daoId);
+
     // Check depth limit
-    if (this.maxDepth > 0 && depth >= this.maxDepth) {
+    if (maxDepth > 0 && depth >= maxDepth) {
       return totalPower; // Don't traverse further
     }
 
     // Calculate decay factor for this hop
-    const decayFactor = this.decayPerHop > 0
-      ? Math.pow(1 - this.decayPerHop, depth)
+    const decayFactor = decayPerHop > 0
+      ? Math.pow(1 - decayPerHop, depth)
       : 1;
 
     // Add power from all delegators (members who delegated TO this member)

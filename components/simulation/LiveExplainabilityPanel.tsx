@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
 import type { AgentSnapshot, SimulationEvent, SimulationSnapshot } from '@/lib/browser/worker-protocol';
 
 interface ExplanationRecord {
@@ -156,7 +157,7 @@ function explainEventProvenance(
 }
 
 export function LiveExplainabilityPanel() {
-  const snapshot = useSimulationStore(s => s.snapshot);
+  const snapshot = useActiveSnapshot();
   const previousSnapshot = useSimulationStore(s => s.previousSnapshot);
 
   const cards = useMemo(() => {
@@ -281,7 +282,7 @@ export function LiveExplainabilityPanel() {
           <p className="text-[11px] leading-snug text-[var(--sim-text-muted)]">{provenance.driver}</p>
           <p className="mt-1 text-[11px] leading-snug text-[var(--sim-text-muted)]">{provenance.impact}</p>
           <div className="mt-1 text-[10px] text-[var(--sim-text-muted)]">
-            Confidence {Math.round(provenance.confidence * 100)}% | {provenance.candidateCauses[0]?.cause.replaceAll('_', ' ') ?? 'stable'}
+            Event trace · Step {provenance.step} | {provenance.candidateCauses[0]?.cause.replaceAll('_', ' ') ?? 'stable'}
           </div>
         </div>
       )}

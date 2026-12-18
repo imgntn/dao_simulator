@@ -5,6 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 export const CAMPAIGN_SCHEMA_VERSION = 4;
+export const DEFAULT_MODEL_TRACK = 'current-model-v2';
 const SUPPORTED_CAMPAIGN_SCHEMA_VERSIONS = new Set([3, CAMPAIGN_SCHEMA_VERSION]);
 export type CampaignState =
   | 'created' | 'validating' | 'running' | 'partial'
@@ -45,6 +46,9 @@ export interface CampaignArtifact {
 }
 
 export interface CampaignProvenance {
+  /** Human-readable model track; distinct from the exact Git commit below. */
+  modelTrack: string;
+  modelIdentitySchemaVersion: 1;
   gitCommit: string;
   gitDirty: boolean;
   dirtyPatchSha256?: string;
@@ -90,6 +94,8 @@ export interface CreateCampaignOptions {
   allowDirty?: boolean;
   command?: string[];
   outputRootDir?: string;
+  /** Optional named model track. Defaults to DAO_SIMULATOR_MODEL_TRACK/current-model-v2. */
+  modelTrack?: string;
 }
 
 export interface VerificationResult {
@@ -199,7 +205,15 @@ export function collectProvenance(options: CreateCampaignOptions): CampaignProve
   }
 
   const cpus = os.cpus();
+  const modelTrack = options.modelTrack
+    ?? process.env.DAO_SIMULATOR_MODEL_TRACK
+    ?? DEFAULT_MODEL_TRACK;
+  if (!/^[a-z0-9][a-z0-9._-]{1,63}$/i.test(modelTrack)) {
+    throw new Error('modelTrack must be 2-64 characters using letters, numbers, dot, underscore, or hyphen');
+  }
   return {
+    modelTrack,
+    modelIdentitySchemaVersion: 1,
     gitCommit: git(options.rootDir, ['rev-parse', 'HEAD']),
     gitDirty,
     dirtyPatchSha256: gitDirty

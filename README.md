@@ -57,10 +57,12 @@ npm run experiment -- experiments/paper/00-academic-baseline.yaml --runs 100
 npm run experiment -- experiments/paper/04-governance-capture-mitigations.yaml --runs 100 -c 4
 ```
 
-The legacy numerical findings are being regenerated under frozen confirmatory
-designs, exact run accounting, held-out validation, and claim-linked artifact
-provenance. Until that campaign completes, the prior headline percentages are
-historical hypotheses, not current publication evidence.
+The legacy numerical findings are preserved as historical hypotheses, not current
+publication evidence. The current-model work follows
+[`docs/MODEL_OVERHAUL_PLAN.md`](docs/MODEL_OVERHAUL_PLAN.md): a small paired pilot
+must first prove deterministic execution and non-degenerate outcomes before any
+new confirmatory campaign is funded. Do not resume the incomplete legacy
+campaign as if it described the current simulator.
 
 See `paper/` for the LaTeX source and `experiments/paper/` for all experiment configurations. Generated PDFs are uploaded to R2 (see `ARCHIVES.md`).
 

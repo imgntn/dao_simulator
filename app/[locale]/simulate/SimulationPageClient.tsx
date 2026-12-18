@@ -1,5 +1,8 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { useLayoutStore } from '@/lib/browser/layout-store';
@@ -10,19 +13,14 @@ import { ControlPanel } from '@/components/simulation/ControlPanel';
 import { MetricsDashboard } from '@/components/simulation/dashboard/MetricsDashboard';
 import { EventFeed } from '@/components/simulation/dashboard/EventFeed';
 import { VotingHeatmap } from '@/components/simulation/dashboard/VotingHeatmap';
-import { SanctumScene } from '@/components/simulation/sanctum';
 import { TabBar, type SimTab } from '@/components/simulation/TabBar';
 import { AgentGuide } from '@/components/simulation/AgentGuide';
 import { FloorNav } from '@/components/simulation/FloorNav';
 import { DelegationGraph } from '@/components/simulation/dashboard/DelegationGraph';
 import { ScenarioBuilder } from '@/components/simulation/ScenarioBuilder';
-import { ComparisonView } from '@/components/simulation/ComparisonView';
 import { HelpOverlay } from '@/components/simulation/HelpOverlay';
-import { EvidenceWorkbench } from '@/components/simulation/evidence/EvidenceWorkbench';
 import { MetricAlerts } from '@/components/simulation/MetricAlerts';
 import { CustomAgentForm } from '@/components/simulation/CustomAgentForm';
-import { BranchView } from '@/components/simulation/BranchView';
-import { MultiRunPanel } from '@/components/simulation/MultiRunPanel';
 import { ShareButton } from '@/components/simulation/ShareButton';
 import { ThemeToggle } from '@/components/simulation/ThemeToggle';
 import { FeedbackButton } from '@/components/simulation/FeedbackForm';
@@ -36,6 +34,65 @@ import { SimulationCommandBar } from '@/components/simulation/SimulationCommandB
 import { ScenarioPresetWizard } from '@/components/simulation/ScenarioPresetWizard';
 import { LiveExplainabilityPanel } from '@/components/simulation/LiveExplainabilityPanel';
 import { useTutorialStore } from '@/lib/browser/tutorial-store';
+import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
+
+// Code-split heavyweight interactive views
+const SanctumScene = dynamic(
+  () => import('@/components/simulation/sanctum').then(m => m.SanctumScene),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full items-center justify-center bg-[#040210] text-xs font-mono text-[#E8C050]">
+        Loading Sanctum renderer…
+      </div>
+    ),
+  }
+);
+
+const ComparisonView = dynamic(
+  () => import('@/components/simulation/ComparisonView').then(m => m.ComparisonView),
+  { ssr: false }
+);
+
+const BranchView = dynamic(
+  () => import('@/components/simulation/BranchView').then(m => m.BranchView),
+  { ssr: false }
+);
+
+const MultiRunPanel = dynamic(
+  () => import('@/components/simulation/MultiRunPanel').then(m => m.MultiRunPanel),
+  { ssr: false }
+);
+
+const EvidenceWorkbench = dynamic(
+  () => import('@/components/simulation/evidence/EvidenceWorkbench').then(m => m.EvidenceWorkbench),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="p-8 text-center text-xs font-mono text-[var(--sim-text-muted)]">
+        Loading Evidence Workbench…
+      </div>
+    ),
+  }
+);
+
+/** Self-subscribing wrapper so SimulationPageClient never re-renders on simulation ticks */
+function ConnectedVotingHeatmap() {
+  const snapshot = useActiveSnapshot();
+  if (!snapshot) return null;
+  return <VotingHeatmap agents={snapshot.agents} proposals={snapshot.proposals} />;
+}
+
+function getInitialTabFromURL(): SimTab {
+  if (typeof window === 'undefined') return 'interactive';
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab === 'research' || tab === 'evidence' || params.has('campaign')) return 'research';
+  if (tab === 'compare') return 'compare';
+  if (tab === 'branch') return 'branch';
+  if (tab === 'multirun') return 'multirun';
+  return 'interactive';
+}
 
 export default function SimulationPageClient() {
   const status = useSimulationStore(s => s.status);
@@ -44,8 +101,13 @@ export default function SimulationPageClient() {
   const dispose = useSimulationStore(s => s.dispose);
   const updateConfig = useSimulationStore(s => s.updateConfig);
   const selectDao = useSimulationStore(s => s.selectDao);
-  const snapshot = useActiveSnapshot();
-  const [activeTab, setActiveTab] = useState<SimTab>('interactive');
+  const reset = useSimulationStore(s => s.reset);
+  const start = useSimulationStore(s => s.start);
+
+  const pathname = usePathname();
+  const locale = pathname?.split('/')[1] || 'en';
+
+  const [activeTab, setActiveTab] = useState<SimTab>(() => getInitialTabFromURL());
   const [showHelp, setShowHelp] = useState(false);
   const [showPresetWizard, setShowPresetWizard] = useState(false);
   const [dataLoadAttempt, setDataLoadAttempt] = useState(0);
@@ -60,11 +122,39 @@ export default function SimulationPageClient() {
   const tier = useBreakpointTier();
   const sidebarWidth = useLayoutStore(s => s.sidebarWidth);
 
-  // Keyboard shortcuts
-  const shortcutCallbacks = useCallback(() => ({
-    onToggleHelp: () => setShowHelp(prev => !prev),
-  }), []);
-  useKeyboardShortcuts(shortcutCallbacks());
+  // Stable keyboard shortcut callbacks (does not re-bind on ticks)
+  const shortcutCallbacks = useMemo(
+    () => ({
+      onToggleHelp: () => setShowHelp(prev => !prev),
+      onEscape: () => {
+        setShowHelp(false);
+        setShowPresetWizard(false);
+      },
+    }),
+    []
+  );
+  useKeyboardShortcuts(shortcutCallbacks);
+
+  // Bridge: launch a condition from Evidence Workbench or Mission Strip directly into Sanctum
+  const handleExploreCondition = useCallback(
+    (overrides: Partial<BrowserSimConfig>, autoStart = true) => {
+      const current = useSimulationStore.getState().config;
+      const nextConfig: BrowserSimConfig = { ...current, ...overrides };
+      updateConfig(nextConfig);
+      reset();
+      setActiveTab('interactive');
+      if (autoStart) {
+        // Start once worker signals initialized
+        const unsub = useSimulationStore.subscribe((state) => {
+          if (state.status === 'paused') {
+            unsub();
+            start();
+          }
+        });
+      }
+    },
+    [updateConfig, reset, start]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -83,7 +173,6 @@ export default function SimulationPageClient() {
     ])
       .then(([profiles, market]) => {
         if (cancelled) return;
-        // Apply URL overrides before initialization
         if (urlConfig.daoId) {
           selectDao(urlConfig.daoId);
         }
@@ -109,13 +198,12 @@ export default function SimulationPageClient() {
     };
   }, [initialize, dispose, updateConfig, selectDao, dataLoadAttempt]);
 
-  // Build panel content map for the Sidebar
+  // Build panel content map — only depends on activeTab (never re-created per tick!)
   const panelContent = useMemo(
-    () => buildPanelContent(snapshot, activeTab),
-    [snapshot, activeTab]
+    () => buildPanelContent(activeTab),
+    [activeTab]
   );
 
-  // Mobile gets a compact dashboard UI, desktop/tablet gets the full Sanctum scene.
   const isMobile = tier === 'compact' || tier === 'handheld';
   if (dataLoadFailure) {
     return (
@@ -136,7 +224,6 @@ export default function SimulationPageClient() {
     return (
       <div className="flex items-center justify-center h-screen" style={{ background: 'var(--cave-bg, #040210)' }}>
         <div className="text-center">
-          {/* Crystal growth animation */}
           <svg width="48" height="48" viewBox="0 0 48 48" className="mx-auto mb-4 animate-crystal-pulse" aria-hidden="true">
             <polygon points="24,2 30,18 46,18 34,30 38,46 24,36 10,46 14,30 2,18 18,18" fill="none" stroke="var(--cx-sal-g, #40E8FF)" strokeWidth="1.5" opacity="0.7" />
             <polygon points="24,10 28,20 38,20 30,27 33,37 24,31 15,37 18,27 10,20 20,20" fill="var(--cx-sal, #08B8D8)" opacity="0.25" />
@@ -165,19 +252,43 @@ export default function SimulationPageClient() {
     );
   }
 
-  // Mobile: render a compact UI optimized for narrow screens.
   if (isMobile) {
     return <MobileSimView />;
   }
+
+  const showSidebar = activeTab !== 'research' && activeTab !== 'multirun';
 
   return (
     <div
       data-sim-root
       className="sim-layout bg-[var(--sim-bg)] text-[var(--sim-text)]"
     >
-      {/* Top bar: tabs + actions */}
+      {/* Top bar: site nav + mode tabs + actions */}
       <div className="flex items-center bg-[var(--sim-bg)]" style={{ borderBottom: '1px solid rgba(196,144,32,0.22)' }}>
+        <nav aria-label="Workspace navigation" className="flex items-center gap-2 pl-3 pr-2 border-r border-[var(--sim-border)]">
+          <Link
+            href={`/${locale}`}
+            className="text-xs font-semibold tracking-wide text-[var(--sim-text)] hover:text-[var(--sim-accent)] transition-colors whitespace-nowrap"
+            title="Back to DAO Simulator Home"
+          >
+            DAO Sim
+          </Link>
+          <Link
+            href={`/${locale}/health`}
+            className="text-[11px] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)] transition-colors whitespace-nowrap"
+          >
+            Twins
+          </Link>
+          <Link
+            href={`/${locale}/console`}
+            className="text-[11px] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)] transition-colors whitespace-nowrap"
+          >
+            Console
+          </Link>
+        </nav>
+
         <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+
         <div className="ml-auto pr-3 flex items-center gap-1.5">
           <ThemeToggle />
           <ShareButton />
@@ -185,7 +296,8 @@ export default function SimulationPageClient() {
           <button
             onClick={() => setShowHelp(true)}
             className="w-7 h-7 rounded-full border border-[var(--sim-border)] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)] hover:border-[var(--sim-accent)] text-sm font-semibold transition-colors"
-            title="Help & Tutorial"
+            title="Help & Tutorial (?)"
+            aria-label="Open Help and Tutorial"
           >
             ?
           </button>
@@ -194,36 +306,68 @@ export default function SimulationPageClient() {
 
       <SimulationCommandBar onOpenWizard={() => setShowPresetWizard(true)} />
 
+      {/* Sleek, non-overlapping First-Run Discovery Strip */}
+      {!tutorialCompleted && activeTab === 'interactive' && (
+        <div
+          role="region"
+          aria-label="First-run governance discovery"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sim-accent)]/30 bg-[var(--sim-accent-bg)] px-4 py-1.5 text-xs"
+        >
+          <div className="flex items-center gap-2 text-[var(--sim-text)]">
+            <span className="font-semibold text-[var(--sim-accent)]">Explore → Compare → Explain:</span>
+            <span className="text-[var(--sim-text-muted)]">
+              Try a live governance question, fork a counterfactual, or take the 60s guided tour.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                handleExploreCondition({
+                  daoId: 'generic',
+                  governanceRule: 'quadratic',
+                  numGovernanceWhales: 6,
+                  governanceQuorumPercentage: 0.15,
+                  seed: 42,
+                });
+                dismissTutorial();
+              }}
+              className="rounded border border-[var(--sim-accent)]/60 bg-[var(--sim-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sim-accent)] hover:bg-[var(--sim-accent)] hover:text-black transition-colors"
+            >
+              Try: Quadratic vs Whales
+            </button>
+            <button
+              type="button"
+              onClick={startTutorial}
+              className="rounded bg-[var(--sim-surface)] px-2.5 py-0.5 text-[11px] text-[var(--sim-text)] hover:text-[var(--sim-accent)] transition-colors"
+            >
+              Start Tour
+            </button>
+            <button
+              type="button"
+              onClick={dismissTutorial}
+              className="px-1.5 text-[11px] text-[var(--sim-text-dim)] hover:text-[var(--sim-text)]"
+              aria-label="Dismiss first-run strip"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main content area */}
       <div
         className="sim-layout-body"
-        style={{ '--sidebar-width': activeTab === 'research' ? '0px' : `${sidebarWidth}px` } as React.CSSProperties}
+        style={{ '--sidebar-width': !showSidebar ? '0px' : `${sidebarWidth}px` } as React.CSSProperties}
       >
-        {/* Interactive scene area */}
+        {/* Interactive scene area — unmount SanctumScene when inactive so zero hidden RAF loops spin */}
         <div className="relative min-w-0 min-h-0 overflow-hidden">
-          {/* Sanctum — cave scene with built-in timeline scrubber + event log */}
-          <div style={{ display: activeTab === 'interactive' ? 'contents' : 'none' }}>
+          {activeTab === 'interactive' && (
             <div className="absolute inset-0">
               <SanctumScene />
             </div>
-            {!tutorialCompleted && (
-              <aside
-                className="absolute right-4 top-4 z-40 w-72 rounded border border-[var(--sim-accent)] bg-[var(--sim-surface)] p-3 shadow-xl"
-                aria-label="First-run guide"
-              >
-                <h2 className="text-sm font-semibold">New to the Sanctum?</h2>
-                <p className="mt-1 text-[11px] text-[var(--sim-text-muted)]">
-                  Take a guided tour of controls, the one-hour simulation clock, agent inspection, metrics, and evidence.
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button className="evidence-button" onClick={startTutorial}>Start guide</button>
-                  <button className="px-2 text-[11px] underline" onClick={dismissTutorial}>Dismiss</button>
-                </div>
-              </aside>
-            )}
-          </div>
+          )}
 
-          {/* Non-interactive tabs render as overlays over the scene area */}
           {activeTab === 'compare' && (
             <div className="absolute inset-0 overflow-y-auto bg-[var(--sim-bg)]">
               <ComparisonView />
@@ -241,13 +385,13 @@ export default function SimulationPageClient() {
           )}
           {activeTab === 'research' && (
             <div className="absolute inset-0 overflow-y-auto bg-[var(--sim-bg)]">
-              <EvidenceWorkbench />
+              <EvidenceWorkbench onExploreCondition={handleExploreCondition} />
             </div>
           )}
         </div>
 
         {/* Sidebar (tablet/desktop/ultrawide) */}
-        {activeTab !== 'research' && (
+        {showSidebar && (
           <div className="flex min-h-0" data-tutorial="controls">
             <SidebarResizeHandle />
             <Sidebar panelContent={panelContent} />
@@ -263,10 +407,7 @@ export default function SimulationPageClient() {
 }
 
 /** Build a record mapping panel IDs to their rendered JSX */
-function buildPanelContent(
-  snapshot: ReturnType<typeof useActiveSnapshot>,
-  activeTab: SimTab
-): Record<string, React.ReactNode> {
+function buildPanelContent(activeTab: SimTab): Record<string, React.ReactNode> {
   return {
     transport: (
       <div data-tutorial="transport">
@@ -274,7 +415,6 @@ function buildPanelContent(
       </div>
     ),
     'floor-nav': <FloorNav />,
-    // --- Charts & Metrics ---
     'metrics-dashboard': (
       <CollapsiblePanel id="metrics-dashboard" title="Metrics">
         <div data-tutorial="metrics" className="metrics-grid-container">
@@ -282,11 +422,11 @@ function buildPanelContent(
         </div>
       </CollapsiblePanel>
     ),
-    'voting-heatmap': snapshot ? (
+    'voting-heatmap': (
       <CollapsiblePanel id="voting-heatmap" title="Voting Heatmap">
-        <VotingHeatmap agents={snapshot.agents} proposals={snapshot.proposals} />
+        <ConnectedVotingHeatmap />
       </CollapsiblePanel>
-    ) : null,
+    ),
     'metric-alerts': (
       <CollapsiblePanel id="metric-alerts" title="Alerts">
         <MetricAlerts />
@@ -307,7 +447,6 @@ function buildPanelContent(
         <EventFeed />
       </CollapsiblePanel>
     ),
-    // --- Configuration ---
     'scenario-builder': (
       <CollapsiblePanel id="scenario-builder" title="Scenario Builder">
         <ScenarioBuilder />
@@ -318,13 +457,11 @@ function buildPanelContent(
         <CustomAgentForm />
       </CollapsiblePanel>
     ),
-    // --- Reference ---
     'agent-guide': (
       <CollapsiblePanel id="agent-guide" title="Agent Guide">
         <AgentGuide />
       </CollapsiblePanel>
     ),
-    // Mode-specific panels
     comparison: activeTab === 'compare' ? <ComparisonView /> : null,
     branch: activeTab === 'branch' ? <BranchView /> : null,
     multirun: activeTab === 'multirun' ? <MultiRunPanel /> : null,

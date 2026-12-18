@@ -9,8 +9,18 @@ import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
 const RUN_COUNTS = [3, 5, 10];
 
 export function MultiRunPanel() {
-  const { running, totalRuns, completedRuns, stats, startRuns, cancelRuns, reset: resetMulti } = useMultiRunStore();
-  const { config, calibrationProfiles, marketData } = useSimulationStore();
+  const running = useMultiRunStore(s => s.running);
+  const totalRuns = useMultiRunStore(s => s.totalRuns);
+  const completedRuns = useMultiRunStore(s => s.completedRuns);
+  const failedRuns = useMultiRunStore(s => s.failedRuns);
+  const runError = useMultiRunStore(s => s.error);
+  const stats = useMultiRunStore(s => s.stats);
+  const startRuns = useMultiRunStore(s => s.startRuns);
+  const cancelRuns = useMultiRunStore(s => s.cancelRuns);
+  const resetMulti = useMultiRunStore(s => s.reset);
+  const config = useSimulationStore(s => s.config);
+  const calibrationProfiles = useSimulationStore(s => s.calibrationProfiles);
+  const marketData = useSimulationStore(s => s.marketData);
   const [numRuns, setNumRuns] = useState(5);
   const { trackEvent } = useAnalytics();
 
@@ -62,6 +72,14 @@ export function MultiRunPanel() {
           >
             Run {numRuns}&times;
           </button>
+        </div>
+      )}
+
+      {/* Error / partial failure notice */}
+      {(runError || failedRuns > 0) && (
+        <div className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          {failedRuns > 0 ? `${failedRuns} run${failedRuns === 1 ? '' : 's'} failed. ` : ''}
+          {runError}
         </div>
       )}
 

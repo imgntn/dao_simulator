@@ -22,6 +22,30 @@ function getTier(score: number): DAOHealthRow['tier'] {
   return 'limited';
 }
 
+const DAO_CANONICAL_ID: Record<string, string> = {
+  Aave: 'aave',
+  Arbitrum: 'arbitrum',
+  Compound: 'compound',
+  Curve: 'curve',
+  ENS: 'ens',
+  Gitcoin: 'gitcoin',
+  'Gnosis / Safe': 'gnosis',
+  Gnosis: 'gnosis',
+  Lido: 'lido',
+  'MakerDAO / Sky': 'maker_sky',
+  MakerDAO: 'maker_sky',
+  Nouns: 'nouns',
+  'Nouns DAO': 'nouns',
+  Optimism: 'optimism',
+  Safe: 'safe',
+  Uniswap: 'uniswap',
+  Yearn: 'yearn',
+};
+
+function toCanonicalDaoId(name: string): string {
+  return DAO_CANONICAL_ID[name] ?? name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
 const TIER_COLORS = {
   strong: { bg: 'bg-emerald-500/15', text: 'text-emerald-400', border: 'border-emerald-500/30' },
   moderate: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30' },
@@ -173,7 +197,7 @@ export default async function HealthDashboard({ params }: { params: Promise<{ lo
                 {/* Actions */}
                 <div className="mt-4 flex gap-2">
                   <a
-                    href={`/${locale}/simulate?dao=${dao.name.toLowerCase().replace(/\s+/g, '_')}`}
+                    href={`/${locale}/simulate?dao=${toCanonicalDaoId(dao.name)}`}
                     className="rounded-lg bg-[var(--surface-warm)] px-3 py-1.5 text-xs font-medium text-[var(--text-heading)] transition hover:bg-[var(--accent-teal)] hover:text-white"
                   >
                     Simulate

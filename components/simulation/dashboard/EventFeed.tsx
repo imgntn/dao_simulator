@@ -2,6 +2,7 @@
 
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
+import { useSimulationStore } from '@/lib/browser/simulation-store';
 import type { SimulationEvent } from '@/lib/browser/worker-protocol';
 import { PRETEXT_FONTS } from '@/lib/ui/pretext';
 import { usePretextText } from '@/lib/ui/usePretextText';
@@ -69,6 +70,40 @@ export function EventFeed({ className = '' }: Props) {
     new Set(['governance', 'market', 'social', 'system'])
   );
   const [paused, setPaused] = useState(false);
+  const [aiDispatch, setAiDispatch] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const requestAiDispatch = async () => {
+    const state = useSimulationStore.getState();
+    const snap = state.snapshot;
+    if (!snap || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch('/api/llm/narrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          daoId: state.config.daoId,
+          governanceRule: state.config.governanceRule,
+          step: snap.step,
+          treasuryFunds: snap.treasuryFunds,
+          tokenPrice: snap.tokenPrice,
+          gini: snap.gini,
+          events: snap.recentEvents.slice(-10),
+        }),
+      });
+      const data = (await res.json()) as { available?: boolean; dispatch?: string; reason?: string };
+      if (data.available && data.dispatch) {
+        setAiDispatch(data.dispatch);
+      } else {
+        setAiDispatch(data.reason || 'Local Ollama narrator offline');
+      }
+    } catch {
+      setAiDispatch('Could not reach /api/llm/narrate');
+    } finally {
+      setAiLoading(false);
+    }
+  };
   const frozenEvents = useRef<SimulationEvent[]>([]);
 
   useEffect(() => {
@@ -126,6 +161,15 @@ export function EventFeed({ className = '' }: Props) {
         ))}
         <div className="flex-1" />
         <button
+          type="button"
+          onClick={requestAiDispatch}
+          disabled={aiLoading}
+          title="Summarize recent events with local Ollama AI Reporter"
+          className="px-2 py-0.5 rounded text-[10px] font-mono uppercase transition-colors border border-purple-500/40 text-purple-300 hover:bg-purple-500/20 disabled:opacity-40"
+        >
+          {aiLoading ? '…' : 'AI Dispatch'}
+        </button>
+        <button
           onClick={() => setPaused(!paused)}
           className={`px-2 py-0.5 rounded text-[10px] font-mono uppercase transition-colors ${
             paused
@@ -137,22 +181,39 @@ export function EventFeed({ className = '' }: Props) {
         </button>
       </div>
 
+      {aiDispatch && (
+        <div className="mb-2 rounded border border-purple-500/30 bg-purple-950/30 px-2.5 py-1.5 text-[11px] leading-snug text-purple-200 flex items-start justify-between gap-2">
+          <span>{aiDispatch}</span>
+          <button
+            type="button"
+            onClick={() => setAiDispatch(null)}
+            className="text-purple-400 hover:text-purple-200 text-xs shrink-0"
+            aria-label="Dismiss AI dispatch"
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       <div
         className="max-h-[200px] overflow-y-auto"
         style={{ maskImage: 'linear-gradient(to bottom, transparent 0%, black 8px, black calc(100% - 8px), transparent 100%)' }}
       >
         <div className="space-y-0.5">
           {filtered.map((evt, i) => (
-            <div
+            <button
+              type="button"
               key={`${evt.step}-${evt.type}-${i}`}
-              className="flex items-start gap-2 text-xs leading-relaxed rounded px-1 py-0.5 cursor-pointer hover:bg-white/5 transition-colors"
+              onClick={() => useSimulationStore.getState().setViewingStep(evt.step)}
+              title={`Inspect step ${evt.step}`}
+              className="w-full text-left flex items-start gap-2 text-xs leading-relaxed rounded px-1 py-0.5 cursor-pointer hover:bg-white/5 transition-colors"
             >
               <span className="font-mono text-[var(--sim-text-dim)] min-w-[3ch] text-right">{evt.step}</span>
               <span className={`${EVENT_COLORS[evt.type] ?? 'text-[var(--sim-text-muted)]'} min-w-[1ch]`}>
                 {EVENT_ICONS[evt.type] ?? '.'}
               </span>
               <EventMessage text={evt.message} />
-            </div>
+            </button>
           ))}
         </div>
       </div>

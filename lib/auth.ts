@@ -2,7 +2,7 @@
 
 import type { NextAuthConfig } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
 import { createRateLimiter, getClientIdentifier } from './utils/rate-limit';
 import { noStoreHeaders } from './utils/http-safety';
 import { assertRuntimeEnv, validateRuntimeEnv } from './config/env';
@@ -19,16 +19,10 @@ function safeCompare(a: string, b: string): boolean {
     return false;
   }
 
-  // Pad shorter string to same length to prevent length-based timing attacks
-  const maxLength = Math.max(a.length, b.length);
-  const paddedA = a.padEnd(maxLength, '\0');
-  const paddedB = b.padEnd(maxLength, '\0');
-
   try {
-    return timingSafeEqual(
-      Buffer.from(paddedA, 'utf8'),
-      Buffer.from(paddedB, 'utf8')
-    );
+    const hashA = createHash('sha256').update(a, 'utf8').digest();
+    const hashB = createHash('sha256').update(b, 'utf8').digest();
+    return timingSafeEqual(hashA, hashB) && a.length === b.length;
   } catch {
     return false;
   }

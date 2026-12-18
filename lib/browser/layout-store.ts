@@ -161,12 +161,16 @@ export const useLayoutStore = create<LayoutState>((set, get) => ({
   setMode: (mode) => {
     const modePanels = MODE_PANELS[mode];
     if (modePanels) {
-      // Update visibility based on mode
+      const prev = get().panelVisible;
+      // Preserve user toggles when returning to interactive mode
+      if (mode === 'interactive') {
+        set({ mode, panelVisible: { ...prev } });
+        return;
+      }
       const panelVisible: Record<string, boolean> = {};
       for (const id of get().panelOrder) {
         panelVisible[id] = modePanels.includes(id);
       }
-      // Also include mode-specific panels not in panelOrder
       for (const id of modePanels) {
         panelVisible[id] = true;
       }

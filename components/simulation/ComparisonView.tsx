@@ -40,11 +40,12 @@ function MetricRow({ label, valueA, valueB }: { label: string; valueA: string; v
   );
 }
 
-function DeltaIndicator({ a, b }: { a: number; b: number }) {
+function DeltaIndicator({ a, b, higherIsBetter = true }: { a: number; b: number; higherIsBetter?: boolean }) {
   if (a === 0 && b === 0) return <span className="text-[var(--sim-text-dim)]">—</span>;
   const diff = b - a;
   const pct = a !== 0 ? (diff / a) * 100 : diff > 0 ? 100 : -100;
-  const color = diff > 0 ? 'text-green-400' : diff < 0 ? 'text-red-400' : 'text-[var(--sim-text-dim)]';
+  const isPositive = higherIsBetter ? diff > 0 : diff < 0;
+  const color = diff === 0 ? 'text-[var(--sim-text-dim)]' : isPositive ? 'text-green-400' : 'text-red-400';
   const arrow = diff > 0 ? '▲' : diff < 0 ? '▼' : '—';
   return <span className={`text-[10px] font-mono ${color}`}>{arrow} {Math.abs(pct).toFixed(1)}%</span>;
 }
@@ -258,7 +259,7 @@ export function ComparisonView() {
               valueB={compSnap.gini.toFixed(3)}
             />
             <div className="flex justify-end">
-              <DeltaIndicator a={mainSnap.gini} b={compSnap.gini} />
+              <DeltaIndicator a={mainSnap.gini} b={compSnap.gini} higherIsBetter={false} />
             </div>
 
             <MetricRow

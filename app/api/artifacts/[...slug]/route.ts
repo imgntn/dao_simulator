@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { Readable } from 'stream';
 import { NextResponse } from 'next/server';
 import { isPathInside, projectResolve } from '@/lib/utils/server-paths';
 import { requireAuth } from '@/lib/auth';
@@ -26,15 +27,33 @@ const MIME_MAP: Record<string, string> = {
 function isInsideAllowedRoots(absolutePath: string): boolean {
   return ALLOWED_BASES.some((baseDir) => {
     const allowedRoot = projectResolve(baseDir);
-    return isPathInside(allowedRoot, absolutePath);
+    if (!isPathInside(allowedRoot, absolutePath)) return false;
+    if (
+      fs.existsSync(/* turbopackIgnore: true */ absolutePath) &&
+      fs.existsSync(/* turbopackIgnore: true */ allowedRoot)
+    ) {
+      try {
+        const realRoot = fs.realpathSync(/* turbopackIgnore: true */ allowedRoot);
+        const realTarget = fs.realpathSync(/* turbopackIgnore: true */ absolutePath);
+        return isPathInside(realRoot, realTarget);
+      } catch {
+        return false;
+      }
+    }
+    return true;
   });
 }
 
 function resolveSafePath(slug: string[]): string | null {
-  const decoded = slug
-    .map((segment) => decodeURIComponent(segment))
-    .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0);
+  let decoded: string[];
+  try {
+    decoded = slug
+      .map((segment) => decodeURIComponent(segment))
+      .map((segment) => segment.trim())
+      .filter((segment) => segment.length > 0);
+  } catch {
+    return null;
+  }
 
   if (decoded.length === 0) return null;
   const absolutePath = projectResolve(...decoded);
@@ -81,9 +100,10 @@ export async function GET(
   const fileName = sanitizeContentDispositionFilename(path.basename(resolved), 'artifact');
   const isInline = ['.pdf', '.md', '.json', '.txt', '.csv', '.log', '.tex', '.yaml', '.yml'].includes(ext);
 
-  const content = fs.readFileSync(/* turbopackIgnore: true */ resolved);
+  const stream = fs.createReadStream(/* turbopackIgnore: true */ resolved);
+  const webStream = Readable.toWeb(stream) as ReadableStream;
 
-  return new NextResponse(content, {
+  return new NextResponse(webStream, {
     headers: noStoreHeaders({
       'Content-Type': contentType,
       'Content-Length': String(stats.size),

@@ -28,8 +28,11 @@ export function snapshotDAOState(simulation: DAOSimulation): DAOStateSnapshot {
   const dao = simulation.dao;
   const treasury = dao.treasury;
   const treasuryFunds = treasury?.funds ?? 0;
+  const tokenSymbol = typeof dao.getPrimaryTokenSymbol === 'function'
+    ? dao.getPrimaryTokenSymbol()
+    : 'DAO_TOKEN';
   const tokenPrice = typeof treasury?.getTokenPrice === 'function'
-    ? treasury.getTokenPrice('DAO_TOKEN')
+    ? treasury.getTokenPrice(tokenSymbol)
     : 0;
 
   const members: MemberSnapshot[] = (dao.members || []).map(m => ({
@@ -189,17 +192,37 @@ export class RedisSimulationStore implements SimulationStore {
 
   async list(): Promise<SimulationListItem[]> {
     const ids = await this.client.smembers(this.indexKey);
+    if (ids.length === 0) return [];
+    const keys = ids.map(id => this.keyPrefix + id);
+    const rawValues = await this.client.mget(...keys);
     const simulations: SimulationListItem[] = [];
+    const staleIds: string[] = [];
 
-    for (const id of ids) {
-      const data = await this.load(id);
-      if (data) {
-        simulations.push({
-          id: data.id,
-          step: data.step,
-          members: data.daoState?.members?.length || 0,
-        });
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      const raw = rawValues[i];
+      if (!raw) {
+        staleIds.push(id);
+        continue;
       }
+      try {
+        const parsed = parseSimulationSnapshot(JSON.parse(raw));
+        if (!parsed) {
+          staleIds.push(id);
+          continue;
+        }
+        simulations.push({
+          id: parsed.id,
+          step: parsed.step,
+          members: parsed.daoState?.members?.length || 0,
+        });
+      } catch {
+        staleIds.push(id);
+      }
+    }
+
+    if (staleIds.length > 0) {
+      await this.client.srem(this.indexKey, ...staleIds);
     }
 
     return simulations;
@@ -326,16 +349,26 @@ class ResilientSimulationStore implements SimulationStore {
 /**
  * Factory function to create the appropriate store based on environment
  */
+const GLOBAL_MEMORY_STORE_KEY = '__daoSimulatorInMemoryStore';
+
+function getSharedInMemoryStore(): InMemorySimulationStore {
+  const g = globalThis as unknown as Record<string, unknown>;
+  if (!(g[GLOBAL_MEMORY_STORE_KEY] instanceof InMemorySimulationStore)) {
+    g[GLOBAL_MEMORY_STORE_KEY] = new InMemorySimulationStore();
+  }
+  return g[GLOBAL_MEMORY_STORE_KEY] as InMemorySimulationStore;
+}
+
 export function createSimulationStore(): SimulationStore {
   const useRedis = process.env.REDIS_URL || process.env.USE_REDIS === 'true';
+  const memoryStore = getSharedInMemoryStore();
 
   if (useRedis && typeof window === 'undefined') {
     const primary = new RedisSimulationStore();
-    const fallback = new InMemorySimulationStore();
-    return new ResilientSimulationStore(primary, fallback);
+    return new ResilientSimulationStore(primary, memoryStore);
   }
 
-  return new InMemorySimulationStore();
+  return memoryStore;
 }
 
 /**
@@ -353,17 +386,32 @@ export function rehydrateSimulation(snapshot: SimulationSnapshot | null): DAOSim
     return snapshot.simulation;
   }
 
-  const simulation = new DAOSimulation(snapshot.config || {});
+  const cfg = snapshot.config;
+  const simulation = new DAOSimulation(
+    cfg
+      ? {
+          num_developers: cfg.numDevelopers,
+          num_investors: cfg.numInvestors,
+          num_traders: cfg.numTraders,
+          governance_rule: cfg.governanceRule,
+          token_emission_rate: cfg.tokenEmissionRate,
+          token_burn_rate: cfg.tokenBurnRate,
+          staking_interest_rate: cfg.stakingInterestRate,
+          market_shock_frequency: cfg.marketShockFrequency,
+          seed: cfg.seed,
+        }
+      : {}
+  );
   simulation.currentStep = snapshot.step || 0;
 
   const daoState = snapshot.daoState;
   if (daoState) {
-    // Restore high-level treasury state
+    const primarySymbol = simulation.dao.getPrimaryTokenSymbol();
     if (typeof daoState.treasuryFunds === 'number') {
-      simulation.dao.treasury.tokens = new Map([['DAO_TOKEN', daoState.treasuryFunds]]);
+      simulation.dao.treasury.tokens = new Map([[primarySymbol, daoState.treasuryFunds]]);
     }
     if (typeof daoState.tokenPrice === 'number') {
-      simulation.dao.treasury.tokenPrices = new Map([['DAO_TOKEN', daoState.tokenPrice]]);
+      simulation.dao.treasury.tokenPrices = new Map([[primarySymbol, daoState.tokenPrice]]);
     }
 
     // Restore member-level balances where possible (best-effort)

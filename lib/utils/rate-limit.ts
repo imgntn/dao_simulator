@@ -99,17 +99,31 @@ export class RedisRateLimiter implements RateLimiter {
   }
 
   private async connect(): Promise<Redis> {
-    if (this.client) return this.client;
-    this.client = new Redis(this.redisUrl || 'redis://localhost:6379', {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-      enableReadyCheck: true,
-    });
-    this.client.on('error', (error) => {
-      console.error('[rate-limit] Redis error:', error);
-    });
-    this.connectPromise ??= this.client.connect();
+    if (this.client && this.client.status === 'ready') return this.client;
+    if (!this.connectPromise) {
+      const candidate = new Redis(this.redisUrl || 'redis://localhost:6379', {
+        lazyConnect: true,
+        maxRetriesPerRequest: 1,
+        enableReadyCheck: true,
+      });
+      candidate.on('error', (error) => {
+        console.error('[rate-limit] Redis error:', error);
+      });
+      this.connectPromise = candidate.connect()
+        .then(() => {
+          this.client = candidate;
+        })
+        .catch((err) => {
+          this.client = null;
+          this.connectPromise = null;
+          candidate.disconnect();
+          throw err;
+        });
+    }
     await this.connectPromise;
+    if (!this.client) {
+      throw new Error('Redis rate limiter failed to initialize');
+    }
     return this.client;
   }
 

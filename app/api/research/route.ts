@@ -27,42 +27,31 @@ function normalizePath(baseDir: string, relativePath: string): string {
   return resolved;
 }
 
-function getTsxBinary(): string | null {
-  const bin = path.join(
-    projectRoot(),
-    'node_modules',
-    '.bin',
-    process.platform === 'win32' ? 'tsx.cmd' : 'tsx'
-  );
-  return fs.existsSync(bin) ? bin : null;
+function getTsxCliScript(): string | null {
+  const cli = path.join(projectRoot(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  return fs.existsSync(cli) ? cli : null;
 }
 
 function spawnTsx(scriptPath: string, args: string[], logFile: string): number | null {
   ensureDir(path.dirname(logFile));
   fs.appendFileSync(logFile, `\n[${new Date().toISOString()}] starting ${scriptPath} ${args.join(' ')}\n`);
 
-  const logStream = fs.createWriteStream(logFile, { flags: 'a' });
-  const tsxBin = getTsxBinary();
-  let child;
-
-  if (tsxBin) {
-    child = spawn(tsxBin, [scriptPath, ...args], {
+  const logFd = fs.openSync(logFile, 'a');
+  const tsxCli = getTsxCliScript();
+  try {
+    if (!tsxCli) {
+      throw new Error('Local tsx CLI not found in node_modules/tsx/dist/cli.mjs');
+    }
+    const child = spawn(process.execPath, [tsxCli, scriptPath, ...args], {
       cwd: projectRoot(),
       detached: true,
-      stdio: ['ignore', logStream, logStream],
+      stdio: ['ignore', logFd, logFd],
     });
-  } else {
-    const command = `npx tsx "${scriptPath}" ${args.map((arg) => `"${arg}"`).join(' ')}`;
-    child = spawn(command, {
-      cwd: projectRoot(),
-      detached: true,
-      stdio: ['ignore', logStream, logStream],
-      shell: true,
-    });
+    child.unref();
+    return child.pid ?? null;
+  } finally {
+    fs.closeSync(logFd);
   }
-
-  child.unref();
-  return child.pid ?? null;
 }
 
 function buildRedirect(request: NextRequest, params: Record<string, string>): NextResponse {
@@ -141,10 +130,17 @@ export async function POST(request: NextRequest) {
         if (!inlineConfig) {
           return jsonResponse({ error: 'inlineConfig required for run-custom' }, { status: 400 });
         }
+        const serializedYaml = yaml.stringify(inlineConfig);
+        if (serializedYaml.length > 64 * 1024) {
+          return jsonResponse({ error: 'inlineConfig exceeds 64KB limit' }, { status: 413 });
+        }
+        if (typeof inlineConfig.name !== 'string' || inlineConfig.name.trim().length === 0) {
+          return jsonResponse({ error: 'inlineConfig.name must be a non-empty string' }, { status: 400 });
+        }
         ensureDir(projectPath('experiments', 'custom'));
         const filename = `custom-${Date.now()}.yaml`;
         const customPath = path.join(projectPath('experiments', 'custom'), filename);
-        fs.writeFileSync(customPath, yaml.stringify(inlineConfig), 'utf8');
+        fs.writeFileSync(customPath, serializedYaml, 'utf8');
         const logFile = path.join(projectPath('logs', 'research-ui'), `run-custom-${Date.now()}.log`);
         const pid = spawnTsx('scripts/experiment-manager.ts', ['run', customPath], logFile);
         return respond({

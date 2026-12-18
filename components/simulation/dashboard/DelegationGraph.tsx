@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useEffect, useRef } from 'react';
-import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
 import { TYPE_COLOR_MAP } from '../agent-taxonomy';
 
 interface Node {
@@ -25,7 +25,7 @@ const NODE_RADIUS_MIN = 4;
 const NODE_RADIUS_MAX = 12;
 
 export function DelegationGraph() {
-  const snapshot = useSimulationStore(s => s.snapshot);
+  const snapshot = useActiveSnapshot();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Node[]>([]);
   const animRef = useRef<number>(0);
@@ -46,25 +46,29 @@ export function DelegationGraph() {
 
     const nodeList: Node[] = [];
     let max = 1;
+    let idx = 0;
     for (const agent of snapshot.agents) {
       if (involvedIds.has(agent.id)) {
+        // Deterministic golden-angle initial placement
+        const angle = idx * 2.39996;
+        const radius = Math.min(WIDTH, HEIGHT) * 0.32 * Math.sqrt((idx + 1) / Math.max(1, involvedIds.size));
         nodeList.push({
           id: agent.id,
           type: agent.type,
           tokens: agent.tokens,
-          x: Math.random() * WIDTH,
-          y: Math.random() * HEIGHT,
+          x: WIDTH / 2 + Math.cos(angle) * radius,
+          y: HEIGHT / 2 + Math.sin(angle) * radius,
           vx: 0,
           vy: 0,
         });
         max = Math.max(max, agent.tokens);
+        idx++;
       }
     }
 
     return { nodes: nodeList, edges: edgeList, maxTokens: max };
   }, [snapshot]);
 
-  // Sync initial positions
   useEffect(() => {
     if (nodes.length > 0) {
       const existing = new Map(nodesRef.current.map(n => [n.id, n]));
@@ -77,7 +81,7 @@ export function DelegationGraph() {
     }
   }, [nodes]);
 
-  // Force-directed layout animation
+  // Force-directed layout animation with DPR scaling and energy convergence cutoff
   useEffect(() => {
     if (nodes.length === 0) return;
 
@@ -86,14 +90,20 @@ export function DelegationGraph() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = WIDTH * dpr;
+    canvas.height = HEIGHT * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
     const nodeMap = new Map<string, Node>();
+    let iteration = 0;
+    const MAX_ITERATIONS = 140;
 
     function tick() {
       const ns = nodesRef.current;
       nodeMap.clear();
       for (const n of ns) nodeMap.set(n.id, n);
 
-      // Repulsion
       for (let i = 0; i < ns.length; i++) {
         for (let j = i + 1; j < ns.length; j++) {
           const dx = ns[j].x - ns[i].x;
@@ -109,7 +119,6 @@ export function DelegationGraph() {
         }
       }
 
-      // Attraction (edges)
       for (const edge of edges) {
         const a = nodeMap.get(edge.from);
         const b = nodeMap.get(edge.to);
@@ -126,46 +135,38 @@ export function DelegationGraph() {
         b.vy -= fy;
       }
 
-      // Center gravity
       const cx = WIDTH / 2;
       const cy = HEIGHT / 2;
+      let totalEnergy = 0;
       for (const n of ns) {
         n.vx += (cx - n.x) * 0.002;
         n.vy += (cy - n.y) * 0.002;
-      }
-
-      // Apply velocity with damping
-      for (const n of ns) {
         n.vx *= 0.85;
         n.vy *= 0.85;
-        n.x += n.vx;
-        n.y += n.vy;
-        n.x = Math.max(15, Math.min(WIDTH - 15, n.x));
-        n.y = Math.max(15, Math.min(HEIGHT - 15, n.y));
+        n.x = Math.max(15, Math.min(WIDTH - 15, n.x + n.vx));
+        n.y = Math.max(15, Math.min(HEIGHT - 15, n.y + n.vy));
+        totalEnergy += Math.abs(n.vx) + Math.abs(n.vy);
       }
 
-      // Draw
       if (!ctx) return;
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
-      // Draw edges
       ctx.lineWidth = 1;
       for (const edge of edges) {
         const a = nodeMap.get(edge.from);
         const b = nodeMap.get(edge.to);
         if (!a || !b) continue;
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+        ctx.strokeStyle = 'rgba(232, 192, 80, 0.38)';
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
 
-        // Arrowhead
         const angle = Math.atan2(b.y - a.y, b.x - a.x);
         const r = NODE_RADIUS_MIN + (b.tokens / maxTokens) * (NODE_RADIUS_MAX - NODE_RADIUS_MIN);
         const tipX = b.x - Math.cos(angle) * r;
         const tipY = b.y - Math.sin(angle) * r;
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+        ctx.fillStyle = 'rgba(232, 192, 80, 0.65)';
         ctx.beginPath();
         ctx.moveTo(tipX, tipY);
         ctx.lineTo(tipX - 6 * Math.cos(angle - 0.4), tipY - 6 * Math.sin(angle - 0.4));
@@ -173,18 +174,21 @@ export function DelegationGraph() {
         ctx.fill();
       }
 
-      // Draw nodes
       for (const n of ns) {
         const r = NODE_RADIUS_MIN + (n.tokens / maxTokens) * (NODE_RADIUS_MAX - NODE_RADIUS_MIN);
         ctx.fillStyle = TYPE_COLOR_MAP[n.type] ?? '#888';
-        ctx.globalAlpha = 0.85;
+        ctx.globalAlpha = 0.9;
         ctx.beginPath();
         ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
 
-      animRef.current = requestAnimationFrame(tick);
+      iteration++;
+      // Stop RAF loop once force layout settles
+      if (iteration < MAX_ITERATIONS && (iteration < 25 || totalEnergy > 0.08)) {
+        animRef.current = requestAnimationFrame(tick);
+      }
     }
 
     animRef.current = requestAnimationFrame(tick);
@@ -203,12 +207,10 @@ export function DelegationGraph() {
         <div className="border border-[var(--sim-border)] rounded bg-[var(--sim-surface)]">
           <canvas
             ref={canvasRef}
-            width={WIDTH}
-            height={HEIGHT}
             style={{ width: WIDTH, height: HEIGHT }}
           />
           <div className="text-[9px] text-[var(--sim-text-dim)] text-center py-1">
-            {nodes.length} agents · {edges.length} delegations
+            {edges.length} delegation{edges.length === 1 ? '' : 's'} · {nodes.length} participants
           </div>
         </div>
       )}

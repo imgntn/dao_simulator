@@ -342,7 +342,8 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
     (Object.keys(ARCHETYPE_COLORS) as VisualArchetype[]).map(archetype => {
       const mesh = new THREE.InstancedMesh(
         agentGeometry,
-        new THREE.MeshBasicMaterial({ color: ARCHETYPE_COLORS[archetype], transparent: true, opacity: 0.94 }),
+        // Use white base color so Three.js instanceColor is not darkened by multiplication
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }),
         MAX_AGENTS
       );
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -434,10 +435,14 @@ function renderRuntime(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: Vi
   const canvas = runtime.renderer.domElement;
   const parent = canvas.parentElement;
   if (!parent) return { bufferUpdateMs: 0, renderMs: 0 };
-  const rect = parent.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return { bufferUpdateMs: 0, renderMs: 0 };
-  if (runtime.lastWidth !== rect.width || runtime.lastHeight !== rect.height) {
-    resizeRuntime(runtime, rect.width, rect.height);
+  // Use layout clientWidth/clientHeight (unscaled by CSS transform) capped safely to prevent GPU OOM at high zoom
+  const rawW = parent.clientWidth || parent.getBoundingClientRect().width;
+  const rawH = parent.clientHeight || parent.getBoundingClientRect().height;
+  const width = Math.min(2048, Math.max(1, Math.round(rawW)));
+  const height = Math.min(2048, Math.max(1, Math.round(rawH)));
+  if (width <= 0 || height <= 0) return { bufferUpdateMs: 0, renderMs: 0 };
+  if (runtime.lastWidth !== width || runtime.lastHeight !== height) {
+    resizeRuntime(runtime, width, height);
   }
   runtime.renderer.info.reset();
   const updateStart = performance.now();

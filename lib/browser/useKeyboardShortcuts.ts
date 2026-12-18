@@ -7,13 +7,14 @@ export interface ShortcutCallbacks {
   onToggleHelp?: () => void;
   onToggleExport?: () => void;
   onNavigateHall?: (hallIndex: number) => void;
+  onEscape?: () => void;
 }
 
 const HALL_IDS = ['market', 'governance', 'workshop', 'council', 'observatory'];
 
 /**
  * Keyboard shortcuts for the simulation page.
- * Skips when focus is on input/textarea/select.
+ * Skips interactive form controls and respects focused buttons/links on Space.
  */
 export function useKeyboardShortcuts(callbacks: ShortcutCallbacks = {}) {
   const start = useSimulationStore(s => s.start);
@@ -26,12 +27,15 @@ export function useKeyboardShortcuts(callbacks: ShortcutCallbacks = {}) {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Skip when in form fields
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
 
       switch (e.key) {
-        case ' ':
+        case ' ': {
+          // Do not hijack Space when user is activating a focused button or link
+          if (tag === 'BUTTON' || tag === 'A' || el?.getAttribute('role') === 'button') return;
           e.preventDefault();
           if (status === 'running') {
             pause();
@@ -39,6 +43,7 @@ export function useKeyboardShortcuts(callbacks: ShortcutCallbacks = {}) {
             start();
           }
           break;
+        }
 
         case 'ArrowRight':
         case '.':
@@ -46,16 +51,16 @@ export function useKeyboardShortcuts(callbacks: ShortcutCallbacks = {}) {
           step();
           break;
 
-        case 'r':
         case 'R':
-          if (!e.ctrlKey && !e.metaKey) {
+          // Require Shift+R to prevent accidental resets
+          if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             reset();
           }
           break;
 
         case '1': case '2': case '3': case '4': case '5': {
-          const idx = parseInt(e.key) - 1;
+          const idx = parseInt(e.key, 10) - 1;
           if (idx >= 0 && idx < HALL_IDS.length) {
             e.preventDefault();
             setTargetFloor(HALL_IDS[idx]);
@@ -66,7 +71,7 @@ export function useKeyboardShortcuts(callbacks: ShortcutCallbacks = {}) {
 
         case 'Escape':
           e.preventDefault();
-          // Clear time-travel
+          callbacks.onEscape?.();
           setViewingStep(null);
           break;
 
@@ -87,7 +92,7 @@ export function useKeyboardShortcuts(callbacks: ShortcutCallbacks = {}) {
         case 'L':
           if (!e.ctrlKey && !e.metaKey) {
             e.preventDefault();
-            setViewingStep(null); // Go to LIVE
+            setViewingStep(null);
           }
           break;
       }

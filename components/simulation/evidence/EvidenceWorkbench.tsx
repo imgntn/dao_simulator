@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
 
 type EvidenceView = 'overview' | 'effects' | 'claims' | 'compare' | 'runs' | 'metrics';
 
@@ -70,7 +71,11 @@ interface MetricDefinition {
   interpretationLimits: string;
 }
 
-export function EvidenceWorkbench() {
+interface EvidenceWorkbenchProps {
+  onExploreCondition?: (overrides: Partial<BrowserSimConfig>, autoStart?: boolean) => void;
+}
+
+export function EvidenceWorkbench({ onExploreCondition }: EvidenceWorkbenchProps = {}) {
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
   const [metrics, setMetrics] = useState<MetricDefinition[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -271,7 +276,7 @@ export function EvidenceWorkbench() {
 
         {selected && (
           <div className="space-y-4 min-w-0">
-            <CampaignHeader campaign={selected} />
+            <CampaignHeader campaign={selected} onExploreCondition={onExploreCondition} />
             <nav
               className="evidence-card flex gap-1 overflow-x-auto p-1"
               aria-label="Evidence views"
@@ -353,7 +358,7 @@ export function EvidenceWorkbench() {
   );
 }
 
-function CampaignHeader({ campaign }: { campaign: CampaignRecord }) {
+function CampaignHeader({ campaign, onExploreCondition }: { campaign: CampaignRecord; onExploreCondition?: (overrides: Partial<BrowserSimConfig>, autoStart?: boolean) => void }) {
   const { manifest, verification } = campaign;
   const status = verification?.valid ? 'Verified' : verification ? 'Verification failed' : 'Not checked';
   return (
@@ -363,7 +368,29 @@ function CampaignHeader({ campaign }: { campaign: CampaignRecord }) {
           <h2 className="font-mono text-sm break-all">{manifest.campaignId}</h2>
           <p className="text-xs text-[var(--sim-text-muted)]">{campaign.path}</p>
         </div>
-        <span className="text-xs font-semibold" style={{ color: verification?.valid ? '#4ade80' : '#f87171' }}>{status}</span>
+        <div className="flex items-center gap-2">
+          {onExploreCondition && (
+            <button
+              type="button"
+              onClick={() => {
+                const sampleRun = manifest.runs?.[0];
+                const cond = sampleRun?.conditionId ?? '';
+                const rule = cond.includes('quadratic')
+                  ? 'quadratic'
+                  : cond.includes('conviction')
+                    ? 'conviction'
+                    : cond.includes('supermajority')
+                      ? 'supermajority'
+                      : 'majority';
+                onExploreCondition({ seed: sampleRun?.seed ?? 42, governanceRule: rule }, true);
+              }}
+              className="evidence-button text-[11px]"
+            >
+              Explore in Sanctum →
+            </button>
+          )}
+          <span className="text-xs font-semibold" style={{ color: verification?.valid ? '#4ade80' : '#f87171' }}>{status}</span>
+        </div>
       </div>
       <div className="grid sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-4">
         {Object.entries(manifest.accounting).map(([key, value]) => (

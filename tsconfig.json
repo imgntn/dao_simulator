@@ -41,7 +41,8 @@
   "exclude": [
     "node_modules",
     ".next",
-    "artifacts"
+    "artifacts",
+    "archive"
   ]
 }
 
