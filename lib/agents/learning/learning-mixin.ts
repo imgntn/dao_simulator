@@ -824,3 +824,27 @@ export class LearningMixin {
     this.validateConfig();
   }
 }
+
+/**
+ * Factory helper eliminating repeated 8-line settings-wired LearningMixin
+ * initialization boilerplate across agent subclasses.
+ */
+export function createDefaultLearningMixin(
+  globalSettings: {
+    learning_global_learning_rate: number;
+    learning_discount_factor: number;
+    learning_exploration_rate: number;
+    learning_exploration_decay: number;
+    learning_min_exploration: number;
+  },
+  overrides: Partial<LearningConfig> = {}
+): LearningMixin {
+  return new LearningMixin({
+    learningRate: globalSettings.learning_global_learning_rate,
+    discountFactor: globalSettings.learning_discount_factor,
+    explorationRate: globalSettings.learning_exploration_rate,
+    explorationDecay: globalSettings.learning_exploration_decay,
+    minExploration: globalSettings.learning_min_exploration,
+    ...overrides,
+  });
+}

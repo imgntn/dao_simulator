@@ -7,7 +7,7 @@ import { DAOMember } from './base';
 import type { DAOModel } from '../engine/model';
 import type { Proposal } from '../data-structures/proposal';
 import { random, randomChoice, randomBool } from '../utils/random';
-import { LearningMixin, LearningConfig, LearningState } from './learning';
+import { LearningMixin, LearningState, createDefaultLearningMixin } from './learning';
 import { StateDiscretizer } from './learning';
 import { settings } from '../config/settings';
 
@@ -103,17 +103,8 @@ export class FlashLoanAttacker extends DAOMember {
       ...config,
     };
 
-    // Initialize learning
-    const learningConfig: Partial<LearningConfig> = {
-      learningRate: settings.learning_global_learning_rate,
-      discountFactor: settings.learning_discount_factor,
-      explorationRate: settings.learning_exploration_rate,
-      explorationDecay: settings.learning_exploration_decay,
-      minExploration: settings.learning_min_exploration,
-      qBounds: [-50, 50],
-    };
-
-    this.learning = new LearningMixin(learningConfig);
+    // Initialize learning via shared factory
+    this.learning = createDefaultLearningMixin(settings, { qBounds: [-50, 50] });
   }
 
   /**

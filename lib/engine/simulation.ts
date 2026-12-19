@@ -16,6 +16,7 @@ import type { DQNMixin } from '../agents/learning/dqn-mixin';
 import { stepDQNPolicies as runDQNPolicyStep, type DQNTransitionRecord } from './dqn-controller';
 import { disburseApprovedProposal as runProposalDisbursement, settleProposalBond as runSettleProposalBond } from './proposal-disbursement';
 import { executeTreasuryBuybacks } from './buyback-policy';
+import { processBlackSwanStep } from './black-swan-runner';
 import { AgentManager } from '../utils/agent-manager';
 import { settings, SimulationSettings } from '../config/settings';
 import { annualRateToStepRate } from '../research/economic-assumptions';
@@ -1756,134 +1757,20 @@ export class DAOSimulation extends Model {
    * Triggers new events, applies their effects, and decays/removes expired ones.
    */
   processBlackSwanEvents(): void {
-    const step = this.currentStep;
-
-    // 1. Trigger new events scheduled for this step
-    for (const event of this.blackSwanSchedule) {
-      if (event.step === step) {
-        this.activeBlackSwans.push(event);
-        this.blackSwanFiredCount++;
-        this.applyBlackSwanImmediate(event);
-
-        this.eventBus.publish('black_swan', {
-          step,
-          event: event.id,
-          category: event.category,
-          name: event.name,
-          severity: event.severity,
-          duration: event.duration,
-          effects: event.effects,
-        });
-
-        logger.info(`Black swan event: ${event.name} (${event.category}) severity=${event.severity.toFixed(2)} at step ${step}`);
-      }
-    }
-
-    // 2. Compute aggregate belief shift and participation drop from all active events
-    let totalBeliefShift = 0;
-    let totalParticipationDrop = 0;
-
-    for (const event of this.activeBlackSwans) {
-      const elapsed = step - event.step;
-      // Linear decay over duration
-      const decay = Math.max(0, 1 - elapsed / event.duration);
-
-      if (event.effects.beliefShift) {
-        totalBeliefShift += event.effects.beliefShift * decay;
-      }
-      if (event.effects.participationDrop) {
-        totalParticipationDrop += event.effects.participationDrop * decay;
-      }
-    }
-
-    // Store on model for agent access in decideVote()
-    this.currentBeliefShift = totalBeliefShift;
-    this.currentParticipationDrop = Math.min(1, totalParticipationDrop);
-
-    // 3. Remove expired events
-    this.activeBlackSwans = this.activeBlackSwans.filter(
-      e => step - e.step < e.duration
-    );
-  }
-
-  /**
-   * Apply the immediate one-time effects of a black swan event.
-   */
-  private applyBlackSwanImmediate(event: BlackSwanEvent): void {
-    const effects = event.effects;
-
-    // Price shock
-    if (effects.priceShock) {
-      this.triggerMarketShock(effects.priceShock);
-    }
-
-    // Treasury drain
-    if (effects.treasuryDrain && effects.treasuryDrain > 0) {
-      const funds = this.dao.treasury.funds;
-      const drainAmount = funds * effects.treasuryDrain;
-      if (drainAmount > 0) {
-        this.dao.treasury.withdraw(
-          this.dao.tokenSymbol,
-          drainAmount,
-          this.currentStep,
-          {
-            source: 'treasury:liquid',
-            destination: 'external:black_swan_loss',
-            event: 'black_swan_treasury_drain',
-          }
-        );
-        this.eventBus.publish('treasury_change', {
-          step: this.currentStep,
-          amount: -drainAmount,
-          reason: 'black_swan_drain',
-          newBalance: this.dao.treasury.funds,
-        });
-      }
-    }
-
-    // Fatigue spike — directly increase each member's voterFatigue
-    if (effects.fatigueSpike && effects.fatigueSpike > 0) {
-      for (const member of this.dao.members) {
-        member.voterFatigue = Math.min(1, member.voterFatigue + effects.fatigueSpike);
-      }
-    }
-
-    // Optimism damage — directly decrease each member's optimism
-    if (effects.optimismDamage && effects.optimismDamage > 0) {
-      for (const member of this.dao.members) {
-        member.optimism = Math.max(0, member.optimism - effects.optimismDamage);
-      }
-    }
-
-    // Forum sentiment shock — create a negative-sentiment topic
-    if (effects.forumSentimentShock && this.forumState) {
-      const topic = this.forumState.createTopic('system', 'governance', this.currentStep);
-      this.forumState.addPost(topic.id, 'system', effects.forumSentimentShock, this.currentStep, 'oppose');
-    }
-
-    // Member exit
-    if (effects.memberExitFraction && effects.memberExitFraction > 0) {
-      const exitCount = Math.floor(this.dao.members.length * effects.memberExitFraction);
-      if (exitCount > 0) {
-        // Randomly select members to remove (avoid removing all)
-        const candidates = [...this.dao.members];
-        for (let i = candidates.length - 1; i > 0; i--) {
-          const j = Math.floor(random() * (i + 1));
-          [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-        }
-        const toRemove = candidates.slice(0, Math.min(exitCount, candidates.length - 1));
-        for (const member of toRemove) {
-          this.dao.settlePermanentMemberExit(member, 'black_swan_member_exit');
-          this.dao.removeMember(member);
-          this.schedule.remove(member);
-          this.eventBus.publish('member_left', {
-            step: this.currentStep,
-            memberId: member.uniqueId,
-            reason: 'black_swan_exit',
-          });
-        }
-      }
-    }
+    const res = processBlackSwanStep({
+      currentStep: this.currentStep,
+      dao: this.dao,
+      eventBus: this.eventBus,
+      schedule: this.schedule,
+      forumState: this.forumState,
+      blackSwanSchedule: this.blackSwanSchedule,
+      activeBlackSwans: this.activeBlackSwans,
+      triggerMarketShock: severity => this.triggerMarketShock(severity),
+    });
+    this.blackSwanFiredCount += res.firedDelta;
+    this.currentBeliefShift = res.currentBeliefShift;
+    this.currentParticipationDrop = res.currentParticipationDrop;
+    this.activeBlackSwans = res.activeBlackSwans;
   }
 
   /**

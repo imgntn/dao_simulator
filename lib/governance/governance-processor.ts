@@ -119,7 +119,7 @@ export class GovernanceProcessor {
   }
 
   /**
-   * Initialize governance systems based on config
+   * Initialize governance systems based on config using a declarative table.
    */
   private initializeSystems(): void {
     if (this.config.timelockEnabled) {
@@ -130,80 +130,34 @@ export class GovernanceProcessor {
       this.systems.bicameral = new BicameralGovernance(this.dao);
     }
 
-    if (this.config.easyTrackEnabled) {
-      this.systems.easyTrack = new EasyTrackController();
-      this.systems.easyTrack.setEventBus(this.eventBus);
-    }
+    const eventBusControllers: Array<{
+      flag: keyof GovernanceSystemsConfig;
+      key: keyof GovernanceSystems;
+      create: () => { setEventBus(bus: EventBus): void };
+    }> = [
+      { flag: 'easyTrackEnabled', key: 'easyTrack', create: () => new EasyTrackController() },
+      { flag: 'retroPGFEnabled', key: 'retroPGF', create: () => new RetroPGFController() },
+      { flag: 'tokenLockingEnabled', key: 'tokenLocking', create: () => new TokenLockingController() },
+      { flag: 'approvalVotingEnabled', key: 'approvalVoting', create: () => new ApprovalVotingController() },
+      { flag: 'rageQuitEnabled', key: 'rageQuit', create: () => new RageQuitController() },
+      { flag: 'bridgeTimelockEnabled', key: 'bridgeTimelock', create: () => new BridgeTimelockController() },
+      { flag: 'governanceCyclesEnabled', key: 'governanceCycles', create: () => new GovernanceCycleController() },
+      { flag: 'proposalGatesEnabled', key: 'proposalGates', create: () => new ProposalGatesController() },
+      { flag: 'citizenshipEnabled', key: 'citizenship', create: () => new CitizenshipController() },
+      { flag: 'stethTrackingEnabled', key: 'stethTracker', create: () => new StETHSupplyTracker() },
+      { flag: 'veTokenEnabled', key: 'veToken', create: () => new VoteEscrowController() },
+      { flag: 'sbtEnabled', key: 'sbtRegistry', create: () => new SoulboundTokenRegistry() },
+      { flag: 'paymentStreamsEnabled', key: 'streamController', create: () => new PaymentStreamController() },
+      { flag: 'vestingEnabled', key: 'vestingController', create: () => new VestingController() },
+      { flag: 'subDaoEnabled', key: 'subDaoController', create: () => new SubDAOController() },
+    ];
 
-    if (this.config.retroPGFEnabled) {
-      this.systems.retroPGF = new RetroPGFController();
-      this.systems.retroPGF.setEventBus(this.eventBus);
-    }
-
-    if (this.config.tokenLockingEnabled) {
-      this.systems.tokenLocking = new TokenLockingController();
-      this.systems.tokenLocking.setEventBus(this.eventBus);
-    }
-
-    if (this.config.approvalVotingEnabled) {
-      this.systems.approvalVoting = new ApprovalVotingController();
-      this.systems.approvalVoting.setEventBus(this.eventBus);
-    }
-
-    if (this.config.rageQuitEnabled) {
-      this.systems.rageQuit = new RageQuitController();
-      this.systems.rageQuit.setEventBus(this.eventBus);
-    }
-
-    if (this.config.bridgeTimelockEnabled) {
-      this.systems.bridgeTimelock = new BridgeTimelockController();
-      this.systems.bridgeTimelock.setEventBus(this.eventBus);
-    }
-
-    if (this.config.governanceCyclesEnabled) {
-      this.systems.governanceCycles = new GovernanceCycleController();
-      this.systems.governanceCycles.setEventBus(this.eventBus);
-    }
-
-    if (this.config.proposalGatesEnabled) {
-      this.systems.proposalGates = new ProposalGatesController();
-      this.systems.proposalGates.setEventBus(this.eventBus);
-    }
-
-    if (this.config.citizenshipEnabled) {
-      this.systems.citizenship = new CitizenshipController();
-      this.systems.citizenship.setEventBus(this.eventBus);
-    }
-
-    if (this.config.stethTrackingEnabled) {
-      this.systems.stethTracker = new StETHSupplyTracker();
-      this.systems.stethTracker.setEventBus(this.eventBus);
-    }
-
-    // New high-priority features
-    if (this.config.veTokenEnabled) {
-      this.systems.veToken = new VoteEscrowController();
-      this.systems.veToken.setEventBus(this.eventBus);
-    }
-
-    if (this.config.sbtEnabled) {
-      this.systems.sbtRegistry = new SoulboundTokenRegistry();
-      this.systems.sbtRegistry.setEventBus(this.eventBus);
-    }
-
-    if (this.config.paymentStreamsEnabled) {
-      this.systems.streamController = new PaymentStreamController();
-      this.systems.streamController.setEventBus(this.eventBus);
-    }
-
-    if (this.config.vestingEnabled) {
-      this.systems.vestingController = new VestingController();
-      this.systems.vestingController.setEventBus(this.eventBus);
-    }
-
-    if (this.config.subDaoEnabled) {
-      this.systems.subDaoController = new SubDAOController();
-      this.systems.subDaoController.setEventBus(this.eventBus);
+    for (const entry of eventBusControllers) {
+      if (this.config[entry.flag]) {
+        const instance = entry.create();
+        instance.setEventBus(this.eventBus);
+        (this.systems as unknown as Record<string, unknown>)[entry.key] = instance;
+      }
     }
 
     if (this.config.attackDetectionEnabled) {

@@ -4,6 +4,7 @@
 export {
   LearningMixin,
   DEFAULT_LEARNING_CONFIG,
+  createDefaultLearningMixin,
 } from './learning-mixin';
 
 export type {

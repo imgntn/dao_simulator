@@ -7,6 +7,7 @@ import type {
   VisualSceneDraw,
 } from './visual-layout-protocol';
 import type { SimulationEvent } from './worker-protocol';
+import { ARCHETYPE_DISPLAY_META } from '../agents/archetype-metadata';
 
 const ROOM_STATIONS: Record<VisualArchetype, Array<[number, number]>> = {
   governance: [
@@ -42,18 +43,15 @@ const QUALITY_FULL_AGENT_LIMIT = {
 } as const;
 
 const ROLE_NAMES: Record<string, { name: string; short: string }> = {
+  ...ARCHETYPE_DISPLAY_META,
   developer: { name: 'Builder', short: 'DEV' },
   investor: { name: 'Backer', short: 'INV' },
-  trader: { name: 'Trader', short: 'TRD' },
   delegator: { name: 'Delegate', short: 'DEL' },
   proposal_creator: { name: 'Author', short: 'PROP' },
-  validator: { name: 'Validator', short: 'VAL' },
   passive_member: { name: 'Member', short: 'MEM' },
   governance_expert: { name: 'Counsel', short: 'GOV' },
   governance_whale: { name: 'Whale', short: 'WHALE' },
   risk_manager: { name: 'Risk', short: 'RISK' },
-  speculator: { name: 'Speculator', short: 'SPEC' },
-  staker: { name: 'Staker', short: 'STK' },
 };
 
 const EVENT_VISUALS: Record<SimulationEvent['type'], { x: number; y: number; color: string; label: string }> = {
