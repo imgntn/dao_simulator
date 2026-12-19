@@ -110,6 +110,7 @@ export interface SimulationState {
   injectConfig: (changes: Partial<BrowserSimConfig>) => void;
   injectAgent: (profile: { type: string; tokens: number; optimism: number; oppositionBias: number; name?: string }) => void;
   injectProposal: (title: string, fundingGoal: number, category?: string) => void;
+  triggerShock: (kind: 'market_crash' | 'black_swan', severity?: number, name?: string) => void;
   forkState: () => void;
 }
 
@@ -430,6 +431,12 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     const { worker } = get();
     if (!worker) return;
     worker.postMessage({ type: 'injectProposal', title, fundingGoal, category });
+  },
+
+  triggerShock: (kind, severity = 0.5, name) => {
+    const { worker } = get();
+    if (!worker) return;
+    worker.postMessage({ type: 'triggerShock', kind, severity, name });
   },
 
   forkState: () => {

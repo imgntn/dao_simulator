@@ -587,8 +587,9 @@ export class SybilAttacker extends DAOMember {
       vote = !vote;  // Occasional "mistake" for cover
     }
 
-    // Cast the vote
-    proposal.addVote(puppetId, vote, puppet.tokens);
+    // Cast the vote — only count if accepted by proposal
+    const accepted = proposal.addVote(puppetId, vote, puppet.tokens);
+    if (!accepted) return;
     puppet.votesPlaced++;
 
     if (this.model.eventBus) {
@@ -610,7 +611,8 @@ export class SybilAttacker extends DAOMember {
     if (!this.currentAttack) return;
 
     const vote = this.currentAttack.targetVote;
-    proposal.addVote(this.uniqueId, vote, this.tokens);
+    const accepted = proposal.addVote(this.uniqueId, vote, this.tokens);
+    if (!accepted) return;
     this.votes.set(proposal.uniqueId, { vote, weight: this.tokens });
     this.markActive();
 
@@ -673,6 +675,29 @@ export class SybilAttacker extends DAOMember {
    */
   removeTargetProposal(proposalId: string): void {
     this.targetProposalIds.delete(proposalId);
+  }
+
+  /**
+   * Reclaim tokens from inactive or finished puppets and remove them cleanly
+   * from dao.members to prevent unbounded member bloat.
+   */
+  reclaimPuppets(reclaimAll: boolean = false): number {
+    if (!this.model.dao) return 0;
+    let reclaimedCount = 0;
+
+    for (const [puppetId, puppet] of this.puppets.entries()) {
+      if (!reclaimAll && puppet.active) continue;
+      const member = this.model.dao.members.find(m => m.uniqueId === puppetId);
+      if (member) {
+        const balance = member.tokens;
+        member.tokens = 0;
+        this.tokens += balance;
+        this.model.dao.removeMember(member);
+      }
+      this.puppets.delete(puppetId);
+      reclaimedCount++;
+    }
+    return reclaimedCount;
   }
 
   /**

@@ -344,20 +344,32 @@ export class ConvictionVotingRule extends GovernanceRule {
     const newConviction = prevConviction * decayRate + currentSupport;
     this.convictionState.set(stateKey, newConviction);
 
-    // Calculate threshold based on total voting power
+    // Calculate threshold based on total voting power and configured thresholdPercent
     const totalTokens = getProposalTokenSupply(proposal, dao);
-    const requestedFraction = (proposal.fundingGoal || 1) / Math.max(totalTokens, 1);
-    const threshold = totalTokens * requestedFraction / (1 - decayRate);
+    const requestedFraction = proposal.fundingGoal > 0
+      ? Math.min(1, proposal.fundingGoal / Math.max(totalTokens, 1))
+      : this.thresholdPercent;
+    const effectiveFraction = Math.max(this.thresholdPercent, requestedFraction);
+    const threshold = totalTokens * effectiveFraction / (1 - decayRate);
 
-    // Clean up closed proposals
-    for (const [id] of this.convictionState) {
-      const [daoId, proposalId] = id.split(':');
-      if (daoId === dao.daoId && !dao.proposals.some(p => p.uniqueId === proposalId && p.status === 'open')) {
-        this.convictionState.delete(id);
+    // Lazily prune closed proposals when cache grows
+    if (this.convictionState.size > 64) {
+      const openIds = new Set(dao.getOpenProposals().map(p => p.uniqueId));
+      for (const [id] of this.convictionState) {
+        const sep = id.indexOf(':');
+        const daoId = sep >= 0 ? id.slice(0, sep) : '';
+        const proposalId = sep >= 0 ? id.slice(sep + 1) : id;
+        if (daoId === dao.daoId && !openIds.has(proposalId)) {
+          this.convictionState.delete(id);
+        }
       }
     }
 
     return newConviction >= threshold;
+  }
+
+  getConviction(daoId: string, proposalId: string): number {
+    return this.convictionState.get(`${daoId}:${proposalId}`) || 0;
   }
 }
 
@@ -383,26 +395,34 @@ export class QuadraticVotingRule extends GovernanceRule {
       return false;
     }
 
-    // Calculate quadratic votes (sqrt of each voter's weight)
+    // Calculate quadratic votes (sqrt of each voter's token weight),
+    // explicitly excluding 'abstain' from FOR/AGAINST tallies.
     let quadraticVotesFor = 0;
     let quadraticVotesAgainst = 0;
+    let quadraticVotesAbstain = 0;
 
     for (const [, voteData] of votesMap) {
-      if (voteData.vote) {
-        quadraticVotesFor += voteData.weight;  // already sqrt'd by voting strategy
-      } else {
-        quadraticVotesAgainst += voteData.weight;  // already sqrt'd by voting strategy
+      const qWeight = Math.sqrt(Math.max(0, voteData.weight));
+      if (voteData.vote === true) {
+        quadraticVotesFor += qWeight;
+      } else if (voteData.vote === false) {
+        quadraticVotesAgainst += qWeight;
+      } else if (voteData.vote === 'abstain') {
+        quadraticVotesAbstain += qWeight;
       }
     }
 
-    // Calculate total quadratic voting power in the DAO
-    const totalQuadraticPower = dao.members.reduce(
-      (sum, member) => sum + Math.sqrt(member.tokens + member.stakedTokens),
-      0
-    );
+    // Calculate total quadratic voting power in the DAO (including delegated-out tokens)
+    const totalQuadraticPower = dao.members.reduce((sum, member) => {
+      let delegatedOut = 0;
+      for (const [, amount] of member.delegations) {
+        delegatedOut += amount;
+      }
+      return sum + Math.sqrt(Math.max(0, member.tokens + member.stakedTokens + delegatedOut));
+    }, 0);
 
-    // Check quorum (based on quadratic participation)
-    const totalQuadraticVotes = quadraticVotesFor + quadraticVotesAgainst;
+    // Check quorum (based on quadratic participation including abstentions)
+    const totalQuadraticVotes = quadraticVotesFor + quadraticVotesAgainst + quadraticVotesAbstain;
     const participationRate = totalQuadraticPower > 0
       ? totalQuadraticVotes / totalQuadraticPower
       : 0;

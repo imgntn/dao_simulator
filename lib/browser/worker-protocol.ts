@@ -58,7 +58,7 @@ export interface SimulationEvent {
   step: number;
   type: 'proposal_created' | 'proposal_approved' | 'proposal_rejected' | 'proposal_expired'
     | 'vote_cast' | 'black_swan' | 'treasury_change' | 'member_joined' | 'member_left'
-    | 'delegation' | 'forum_topic' | 'price_change';
+    | 'delegation' | 'forum_topic' | 'price_change' | 'security_alert' | 'governance_system';
   message: string;
 }
 
@@ -163,6 +163,12 @@ export interface BrowserSimConfig {
   learningEnabled?: boolean;
   rlTier?: 'tabular' | 'dqn';
   scheduledBlackSwans?: Array<{ step: number; category: string; severity: number }>;
+  /** Toggle proposal voting-power snapshots (default true). */
+  snapshotProtectionEnabled?: boolean;
+  /** Optional live-injectable parameters */
+  votingActivity?: number;
+  priceVolatility?: number;
+  tokenEmissionRate?: number;
 }
 
 // =============================================================================
@@ -182,6 +188,7 @@ export type WorkerInMessage =
   | { type: 'injectConfig'; changes: Partial<BrowserSimConfig> }
   | { type: 'injectAgent'; profile: CustomAgentProfile }
   | { type: 'injectProposal'; title: string; fundingGoal: number; category: string }
+  | { type: 'triggerShock'; kind: 'market_crash' | 'black_swan'; severity: number; name?: string }
   | { type: 'forkState' }
   | {
       type: 'runBatch';

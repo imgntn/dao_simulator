@@ -233,8 +233,22 @@ export class DAOMember implements Agent {
   }
 
   voteOnProposal(proposal: Proposal): void {
-    // Calculate effective voting power including all delegations
+    // Calculate effective voting power including all delegations, excluding
+    // any delegators who already voted directly or had delegation revoked
     let effectiveWeight = DelegationResolver.resolveVotingPower(this);
+    if (this.delegates.length > 0) {
+      const allDelegators = DelegationResolver.getAllDelegators(this);
+      for (const delegator of allDelegators) {
+        if (proposal.isDelegationRevokedFor(delegator.uniqueId) || proposal.votes.has(delegator.uniqueId)) {
+          const delegatedAmt = delegator.delegations.get(this.uniqueId) || 0;
+          if (delegatedAmt > 0) {
+            effectiveWeight = Math.max(0, effectiveWeight - delegatedAmt);
+          } else if (delegator.representative === this) {
+            effectiveWeight = Math.max(0, effectiveWeight - (delegator.tokens + delegator.stakedTokens));
+          }
+        }
+      }
+    }
     effectiveWeight = this.applyVotingPowerPolicy(effectiveWeight);
 
     // Vote with effective weight
@@ -395,19 +409,21 @@ export class DAOMember implements Agent {
    * Models realistic DAO participation where many members don't vote
    */
   getEffectiveVotingProbability(): number {
+    const participationDrop = Math.max(0, Math.min(1, this.model.currentParticipationDrop ?? 0));
+
     // Per-agent calibrated probability bypasses generic apathy/salience/boost logic.
     // This is an observed per-proposal participation rate, so historical fatigue
     // is already included and must not be multiplied in a second time.
     if (this.calibratedVotingProbability !== undefined) {
-      return Math.min(1, Math.max(0, this.calibratedVotingProbability));
+      return Math.min(1, Math.max(0, this.calibratedVotingProbability * (1 - participationDrop)));
     }
 
     const baseActivity = this.model.dao?.votingActivity ?? 0.3;
     const boost = this.model.dao?.participationBoost ?? 0;
     // First apply base apathy (many members simply don't engage)
     const afterApathy = (baseActivity + boost) * (1 - DAOMember.BASE_APATHY);
-    // Then apply fatigue reduction
-    let probability = afterApathy * (1 - this.voterFatigue);
+    // Then apply fatigue reduction and active black swan participation drop
+    let probability = afterApathy * (1 - this.voterFatigue) * (1 - participationDrop);
 
     const inactivityBoost = this.model.dao?.participationPolicy?.inactivityBoost ?? 0;
     if (inactivityBoost > 0) {
@@ -639,7 +655,10 @@ export class DAOMember implements Agent {
 
     if (isProposal) {
       const proposal = topic as Proposal;
-      const pTopic = proposal.topic || '';
+      const pTopic = (proposal.topic || proposal.type || '').toLowerCase();
+      const roleName = this.constructor.name;
+      const isCalibrated = this.calibratedVotingProbability !== undefined;
+      const contextScale = isCalibrated ? 0.4 : 1.0;
 
       // Subjective belief based on proposal characteristics
       let belief = 0.5;
@@ -648,6 +667,47 @@ export class DAOMember implements Agent {
       if (proposal.fundingGoal > 0) {
         const fundingRatio = proposal.currentFunding / proposal.fundingGoal;
         belief += fundingRatio * 0.2;
+
+        // Fiscal prudence: penalize proposals asking for a large fraction of treasury
+        const treasuryFunds = this.model?.dao?.treasury?.funds ?? 0;
+        if (treasuryFunds > 0) {
+          const drainRatio = proposal.fundingGoal / treasuryFunds;
+          if (drainRatio > 0.1) {
+            const isConservativeRole =
+              roleName === 'RiskManager' ||
+              roleName === 'Auditor' ||
+              roleName === 'Regulator' ||
+              roleName === 'GovernanceExpert';
+            const penalty = Math.min(0.35, (drainRatio - 0.1) * (isConservativeRole ? 0.9 : 0.5));
+            belief -= penalty * contextScale;
+          }
+        }
+      }
+
+      // Malicious proposal skepticism (stronger for security/risk archetypes)
+      if (proposal.isMalicious) {
+        const isWatchdog =
+          roleName === 'Auditor' ||
+          roleName === 'RiskManager' ||
+          roleName === 'Whistleblower' ||
+          roleName === 'GovernanceExpert' ||
+          roleName === 'SecurityCouncilMember';
+        belief -= (isWatchdog ? 0.35 : 0.12) * contextScale;
+      }
+
+      // Archetype-topic affinity alignment
+      if (pTopic) {
+        const isTechTopic = /tech|dev|infra|protocol|grant|bounty|security/.test(pTopic);
+        const isFinanceTopic = /treasury|token|defi|liquid|market|yield|fee|buyback/.test(pTopic);
+        const isGovTopic = /gov|constit|community|delegate|quorum|voting/.test(pTopic);
+
+        if (isTechTopic && (roleName === 'Developer' || roleName === 'BountyHunter' || roleName === 'ServiceProvider')) {
+          belief += 0.08 * contextScale;
+        } else if (isFinanceTopic && (roleName === 'Investor' || roleName === 'Trader' || roleName === 'Speculator' || roleName === 'MarketMaker')) {
+          belief += 0.08 * contextScale;
+        } else if (isGovTopic && (roleName === 'GovernanceExpert' || roleName === 'StewardAgent' || roleName === 'CitizenAgent' || roleName === 'Delegator')) {
+          belief += 0.08 * contextScale;
+        }
       }
 
       // Factor in vote ratio (information cascade / herding effect)

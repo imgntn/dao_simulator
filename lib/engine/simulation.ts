@@ -31,7 +31,7 @@ import {
   createCommunityShaper,
 } from '../agents/learning/reward-shaper';
 import * as constants from '../config/constants';
-import { getRule, GovernanceRuleConfig, QuadraticVotingRule } from '../utils/governance-plugins';
+import { getRule, GovernanceRuleConfig, QuadraticVotingRule, ConvictionVotingRule } from '../utils/governance-plugins';
 import {
   setSeed,
   resetGlobalRandom,
@@ -210,6 +210,8 @@ export interface DAOSimulationConfig extends Partial<SimulationSettings> {
   stablecoin_symbol?: string;
   /** Research-only run horizon selected by a swept experiment condition. */
   research_horizon_steps?: number;
+  /** Toggle proposal-creation voting power snapshots (default true; set false to test flash-loan vulnerability). */
+  snapshot_protection_enabled?: boolean;
 }
 
 export class DAOSimulation extends Model {
@@ -257,6 +259,7 @@ export class DAOSimulation extends Model {
   adaptiveEpsilon: number;
   rlTier: RLTierMode = 'tabular';
   dqnPolicies: Map<string, DQNMixin> = new Map();
+  private dqnLastTransitions: Map<string, { state: number[]; action: number; wealthBefore: number }> = new Map();
   priceVolatility: number;
   treasuryProtocolAnnualYield: number;
   simulationStepsPerYear: number;
@@ -491,6 +494,7 @@ export class DAOSimulation extends Model {
     this.dao.governanceRuleName = this.governanceRuleName;
     this.dao.governanceQuorumPercentage = config.governance_config?.quorumPercentage ?? 0.04;
     this.dao.governanceApprovalThreshold = config.governance_config?.threshold ?? 0.5;
+    this.dao.snapshotProtectionEnabled = config.snapshot_protection_enabled ?? true;
     this.useRealGovernance = config.calibration_use_real_governance ?? settings.calibration_use_real_governance;
     this.totalEmergencyTopup = 0;
 
@@ -1920,8 +1924,9 @@ export class DAOSimulation extends Model {
   }
 
   resolveBasicProposals(): void {
-    const openProposals = this.dao.proposals.filter(p => p.status === 'open');
+    const openProposals = this.dao.getOpenProposals();
     const inactivitySteps = this.dao.proposalPolicy.inactivitySteps;
+    const isConvictionRule = this.governanceRule instanceof ConvictionVotingRule;
 
     for (const proposal of openProposals) {
       const isMultiStage = isMultiStageProposal(proposal);
@@ -1957,8 +1962,15 @@ export class DAOSimulation extends Model {
         continue;
       }
 
+      // Step-by-step conviction accumulation for ConvictionVotingRule
+      let convictionTriggeredEarly = false;
+      if (isConvictionRule && proposal.votesFor > 0 && this.currentStep <= proposal.creationTime + proposal.votingPeriod) {
+        convictionTriggeredEarly = this.governanceRule.approve(proposal, this.dao);
+      }
+
       // Check if voting period has ended
       const votingEnded =
+        convictionTriggeredEarly ||
         this.currentStep > proposal.creationTime + proposal.votingPeriod ||
         this.shouldFastTrackProposal(proposal);
 
@@ -2030,16 +2042,18 @@ export class DAOSimulation extends Model {
       }
 
       // Apply governance rule to determine outcome (quorum already met if we get here)
-      const approved = this.governanceRule.approve(proposal, this.dao);
+      const approved = convictionTriggeredEarly || this.governanceRule.approve(proposal, this.dao);
 
       if (approved) {
         proposal.status = 'approved';
+        this.disburseApprovedProposal(proposal);
         this.eventBus.publish('proposal_approved', {
           step: this.currentStep,
           proposalId: proposal.uniqueId,
           title: proposal.title,
           votesFor: proposal.votesFor,
           votesAgainst: proposal.votesAgainst,
+          fundingDisbursed: proposal.currentFunding,
         });
       } else {
         proposal.status = 'rejected';
@@ -2132,6 +2146,47 @@ export class DAOSimulation extends Model {
   }
 
   /**
+   * Disburse approved proposal funding from treasury to creator/project while
+   * respecting treasuryPolicy.maxSpendFraction and preserving token conservation.
+   */
+  private disburseApprovedProposal(proposal: Proposal): void {
+    if (proposal.fundingGoal <= 0) return;
+    const token = this.dao.getPrimaryTokenSymbol();
+    const available = this.dao.treasury.getTokenBalance(token);
+    if (available <= 0) return;
+
+    const creator = this.dao.members.find(m => m.uniqueId === proposal.creator);
+    if (!creator) return;
+
+    const maxSpendFrac = this.dao.treasuryPolicy.enabled
+      ? Math.max(0.01, Math.min(1, this.dao.treasuryPolicy.maxSpendFraction))
+      : 0.25;
+    const maxDisbursable = available * maxSpendFrac;
+    const remainingGoal = Math.max(0, proposal.fundingGoal - proposal.currentFunding);
+    const targetDisbursement = Math.min(remainingGoal, maxDisbursable);
+    if (targetDisbursement <= 0) return;
+
+    const disbursed = this.dao.treasury.withdraw(token, targetDisbursement, this.currentStep, {
+      source: 'treasury:liquid',
+      destination: `member:${creator.uniqueId}`,
+      event: 'proposal_funding_disbursement',
+    });
+    if (disbursed > 0) {
+      creator.tokens += disbursed;
+      proposal.currentFunding += disbursed;
+      if (proposal.project) {
+        proposal.project.currentFunding += disbursed;
+      }
+      this.eventBus.publish('treasury_change', {
+        step: this.currentStep,
+        amount: -disbursed,
+        reason: `proposal_approved:${proposal.uniqueId}`,
+        newBalance: this.dao.treasury.funds,
+      });
+    }
+  }
+
+  /**
    * Perform treasury buybacks if conditions are met
    */
   performBuybacks(): void {
@@ -2156,17 +2211,55 @@ export class DAOSimulation extends Model {
     ) {
       const buybackAmount = Math.min(funds * constants.BUYBACK_PERCENTAGE, maxSpend);
 
-      const burned = treasury.burnTokens(token, buybackAmount, this.currentStep, {
+      // If treasury holds stablecoin and a primary/stable AMM pool exists,
+      // route buyback through the AMM first so price impact is market-driven.
+      const stableSymbol = this.initialConfig.stablecoin_symbol ?? 'USDC';
+      const stableBal = treasury.getTokenBalance(stableSymbol);
+      let boughtFromPool = 0;
+      if (stableBal > 0) {
+        const poolKey = `${token}-${stableSymbol}`;
+        const reverseKey = `${stableSymbol}-${token}`;
+        const pool = treasury.pools.get(poolKey) ?? treasury.pools.get(reverseKey);
+        if (pool) {
+          const stableSpend = Math.min(stableBal * 0.2, buybackAmount * Math.max(price, 0.01));
+          if (stableSpend > 0) {
+            const withdrawnStable = treasury.withdraw(stableSymbol, stableSpend, this.currentStep, {
+              source: 'treasury:liquid',
+              destination: `amm:${poolKey}`,
+              event: 'treasury_buyback_swap_in',
+            });
+            boughtFromPool = pool.swap(stableSymbol, withdrawnStable, this.currentStep);
+            if (boughtFromPool > 0) {
+              treasury.deposit(token, boughtFromPool, this.currentStep, {
+                source: `amm:${poolKey}`,
+                destination: 'treasury:liquid',
+                event: 'treasury_buyback_swap_out',
+              });
+            }
+          }
+        }
+      }
+
+      const burnTarget = boughtFromPool > 0 ? boughtFromPool : buybackAmount;
+      const burned = treasury.burnTokens(token, burnTarget, this.currentStep, {
         source: 'treasury:liquid',
         destination: 'protocol:buyback_burn_sink',
         event: 'treasury_buyback_burn',
       });
 
+      // Apply immediate positive price support proportional to burned share
+      if (burned > 0 && price > 0) {
+        const supply = Math.max(1000, treasury.getTokenBalance(token) + burned);
+        const lift = Math.min(0.03, (burned / supply) * 0.5);
+        treasury.updateTokenPrice(token, price * (1 + lift));
+      }
+
       this.eventBus.publish('buyback_executed', {
         step: this.currentStep,
-        amount: buybackAmount,
+        amount: burnTarget,
         burned,
-        price,
+        boughtFromPool,
+        price: treasury.getTokenPrice(token),
       });
     }
   }
@@ -2385,7 +2478,7 @@ export class DAOSimulation extends Model {
     // to produce realistic treasury trajectories instead of monotonic depletion.
 
     // 1. Protocol activity fees: Fee per active proposal (governance participation cost)
-    const activeProposals = this.dao.proposals.filter(p => p.status === 'open').length;
+    const activeProposals = this.dao.getOpenProposals().length;
     const proposalFees = activeProposals * settings.treasuryProposalFee;
 
     // 2. Staking protocol yield: Treasury earns portion of staking rewards
@@ -2450,9 +2543,7 @@ export class DAOSimulation extends Model {
     if (this.forumSimulation) {
       const topicCountBefore = this.forumState?.topics.length ?? 0;
       const agentIds = this.dao.members.map(m => m.uniqueId);
-      const openProposalIds = this.dao.proposals
-        .filter(p => p.status === 'open')
-        .map(p => p.uniqueId);
+      const openProposalIds = this.dao.getOpenProposals().map(p => p.uniqueId);
       withRandomSource(
         this.randomStreams.get('forum'),
         () => this.forumSimulation!.step(agentIds, this.currentStep, openProposalIds)
@@ -2487,37 +2578,28 @@ export class DAOSimulation extends Model {
       await result;
     }
 
-    // Agent lifecycle management — track before/after to emit join/leave events
-    const membersBefore = new Set(this.dao.members.map(m => m.uniqueId));
-    withRandomSource(
+    // Agent lifecycle management — use direct return arrays to avoid per-step Set allocations
+    const addedMembers = withRandomSource(
       this.randomStreams.get('membership'),
       () => this.agentManager.addNewMembers()
     );
-    // Detect newly joined members
-    for (const m of this.dao.members) {
-      if (!membersBefore.has(m.uniqueId)) {
-        this.eventBus.publish('member_joined', {
-          step: this.currentStep,
-          memberId: m.uniqueId,
-          type: m.constructor.name,
-        });
-      }
+    for (const m of addedMembers) {
+      this.eventBus.publish('member_joined', {
+        step: this.currentStep,
+        memberId: m.uniqueId,
+        type: m.constructor.name,
+      });
     }
-    const membersAfterAdd = new Set(this.dao.members.map(m => m.uniqueId));
-    withRandomSource(
+    const culledMembers = withRandomSource(
       this.randomStreams.get('membership'),
       () => this.agentManager.cullMembers()
     );
-    // Detect culled members (O(N) via Set instead of O(N^2))
-    const survivingIds = new Set(this.dao.members.map(m => m.uniqueId));
-    for (const id of membersAfterAdd) {
-      if (!survivingIds.has(id)) {
-        this.eventBus.publish('member_left', {
-          step: this.currentStep,
-          memberId: id,
-          reason: 'negative_reputation',
-        });
-      }
+    for (const m of culledMembers) {
+      this.eventBus.publish('member_left', {
+        step: this.currentStep,
+        memberId: m.uniqueId,
+        reason: 'negative_reputation',
+      });
     }
 
     this.applyParticipationPolicy();
@@ -2848,7 +2930,9 @@ export class DAOSimulation extends Model {
    * Live runtime mutators for interactive simulation injection (browser worker / API).
    */
   /**
-   * Execute one step of Tier 3 DQN policy inference and experience-replay training.
+   * Execute one step of Tier 3 DQN policy inference and delayed experience-replay training.
+   * Each agent receives its delayed transition reward from the previous step's wealth
+   * delta + DAO governance health, then executes a concrete governance/staking action.
    */
   private stepDQNPolicies(): void {
     const price = this.dao.treasury.getTokenPrice(this.dao.tokenSymbol) || 1;
@@ -2856,35 +2940,55 @@ export class DAOSimulation extends Model {
     const latest = this.dataCollector?.getLatestStats();
     const gini = latest?.gini ?? 0.4;
     const participation = latest?.avgParticipationRate ?? 0.3;
-    const totalTokens = Math.max(1, this.dao.members.reduce((s, m) => s + m.tokens, 0));
+    const totalTokens = Math.max(1, this.dao.getTotalTokens());
 
     for (const member of this.dao.members) {
       const dqn = this.dqnPolicies.get(member.uniqueId);
       if (!dqn) continue;
+      const wealthNow = member.tokens + member.stakedTokens;
       const state = [
         Math.min(5, price),
         treasuryRatio,
         gini,
         participation,
         member.optimism,
-        Math.min(1, member.tokens / totalTokens),
+        Math.min(1, wealthNow / totalTokens),
       ];
+
+      // Delayed transition update from previous step
+      const prev = this.dqnLastTransitions.get(member.uniqueId);
+      if (prev) {
+        const wealthDelta = (wealthNow - prev.wealthBefore) / Math.max(100, prev.wealthBefore);
+        const clampedWealthReward = Math.max(-1, Math.min(1, wealthDelta * 5));
+        const daoHealthReward = (treasuryRatio - 0.8) * 0.3 + participation * 0.4 - gini * 0.3;
+        const reward = clampedWealthReward * 0.6 + daoHealthReward * 0.4;
+        dqn.update(prev.state, prev.action, reward, state, false);
+      }
+
+      // Select and apply concrete agent-level action (0..4)
       const action = dqn.selectAction(state);
       if (action === 0) {
-        member.optimism = Math.min(0.95, member.optimism + 0.01);
+        // Optimistic / supportive stance
+        member.optimism = Math.min(0.95, member.optimism + 0.02);
+        member.oppositionBias = Math.max(0, member.oppositionBias - 0.02);
       } else if (action === 1) {
-        member.optimism = Math.max(0.05, member.optimism - 0.01);
+        // Skeptical / watchdog stance
+        member.optimism = Math.max(0.05, member.optimism - 0.02);
+        member.oppositionBias = Math.min(0.8, member.oppositionBias + 0.02);
+      } else if (action === 2 && member.tokens >= 50) {
+        // Stake 5% of liquid tokens
+        member.stakeTokens(member.tokens * 0.05, this.dao.tokenSymbol, 12);
+      } else if (action === 3 && member.stakedTokens >= 25) {
+        // Unstake 10% of staked tokens
+        member.unstakeTokens(member.stakedTokens * 0.1, this.dao.tokenSymbol);
       }
-      const reward = (treasuryRatio - 0.8) * 0.5 + participation * 0.5 - gini * 0.3;
-      const nextState = [
-        Math.min(5, price),
-        treasuryRatio,
-        gini,
-        participation,
-        member.optimism,
-        Math.min(1, member.tokens / totalTokens),
-      ];
-      dqn.update(state, action, reward, nextState, false);
+      // action === 4 (or ineligible): hold
+
+      this.dqnLastTransitions.set(member.uniqueId, {
+        state,
+        action,
+        wealthBefore: member.tokens + member.stakedTokens,
+      });
     }
   }
 

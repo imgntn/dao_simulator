@@ -69,6 +69,8 @@ const EVENT_VISUALS: Record<SimulationEvent['type'], { x: number; y: number; col
   delegation: { x: -120, y: -207, color: '#B068F8', label: 'DELEGATION' },
   forum_topic: { x: -260, y: 153, color: '#FF9040', label: 'FORUM' },
   price_change: { x: 250, y: -87, color: '#20D8C0', label: 'MARKET' },
+  security_alert: { x: 0, y: -160, color: '#F43F5E', label: 'SECURITY ALERT' },
+  governance_system: { x: 0, y: 43, color: '#22D3EE', label: 'GOVERNANCE' },
 };
 
 const BASE_CACHE = new Map<string, Array<{ id: string; x: number; y: number; idx: number }>>();

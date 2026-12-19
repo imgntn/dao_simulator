@@ -125,6 +125,18 @@ function applyLiveConfigChanges(simulation: DAOSimulation, changes: Partial<Brow
       severityScale: changes.blackSwanSeverityScale,
     });
   }
+  if (changes.snapshotProtectionEnabled !== undefined) {
+    simulation.dao.snapshotProtectionEnabled = changes.snapshotProtectionEnabled;
+  }
+  if (changes.votingActivity !== undefined && Number.isFinite(changes.votingActivity)) {
+    simulation.dao.votingActivity = Math.max(0.01, Math.min(1, changes.votingActivity));
+  }
+  if (changes.priceVolatility !== undefined && Number.isFinite(changes.priceVolatility)) {
+    simulation.priceVolatility = Math.max(0, Math.min(0.5, changes.priceVolatility));
+  }
+  if (changes.tokenEmissionRate !== undefined && Number.isFinite(changes.tokenEmissionRate)) {
+    simulation.tokenEmissionRate = Math.max(0, changes.tokenEmissionRate);
+  }
 }
 
 /** Wire up event bus to capture events for the snapshot */
@@ -206,6 +218,39 @@ function wireEvents(simulation: DAOSimulation): void {
 
   bus.subscribe('forum_topic', (data: Record<string, unknown>) => {
     pushEvent('forum_topic', `Forum: ${data.title || 'New topic'} [${data.category || ''}]`);
+  });
+
+  // Security, attack, and advanced governance system events
+  bus.subscribe('attack_detected', (data: Record<string, unknown>) => {
+    pushEvent('security_alert', `Attack detected: ${data.type || 'governance anomaly'} (${data.severity || 'high'})`);
+  });
+
+  bus.subscribe('flashloan_borrowed', (data: Record<string, unknown>) => {
+    pushEvent('security_alert', `Flash loan borrowed: ${Number(data.amount ?? 0).toFixed(0)} by ${data.borrower || 'attacker'}`);
+  });
+
+  bus.subscribe('flashloan_attack_succeeded', (data: Record<string, unknown>) => {
+    pushEvent('security_alert', `Flash loan attack succeeded by ${data.borrower || 'attacker'}`);
+  });
+
+  bus.subscribe('sybil_puppet_created', (data: Record<string, unknown>) => {
+    pushEvent('security_alert', `Sybil puppet created (${data.totalPuppets || '?'} total) by ${data.masterId || 'attacker'}`);
+  });
+
+  bus.subscribe('sybil_attack_succeeded', (data: Record<string, unknown>) => {
+    pushEvent('security_alert', `Sybil vote manipulation succeeded on ${data.proposalId || 'proposal'}`);
+  });
+
+  bus.subscribe('timelock_queued', (data: Record<string, unknown>) => {
+    pushEvent('governance_system', `Timelock queued: ${data.proposalId || 'proposal'}`);
+  });
+
+  bus.subscribe('rage_quit_triggered', (data: Record<string, unknown>) => {
+    pushEvent('governance_system', `Rage quit triggered (${data.reason || 'veto threshold reached'})`);
+  });
+
+  bus.subscribe('buyback_executed', (data: Record<string, unknown>) => {
+    pushEvent('treasury_change', `Buyback burned ${Number(data.burned ?? 0).toFixed(0)} tokens @ $${Number(data.price ?? 0).toFixed(3)}`);
   });
 }
 
@@ -402,17 +447,41 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
           msg.title.trim() || 'Community Treasury Initiative',
           `Injected ${msg.category} proposal`,
           Math.max(0, msg.fundingGoal),
-          24
+          24,
+          msg.category || 'Treasury'
         );
         proposal.type = msg.category || 'treasury';
-        proposal.creationTime = sim.currentStep;
-        sim.dao.proposals.push(proposal);
-        sim.eventBus.publish('proposal_created', {
-          step: sim.currentStep,
-          proposalId: proposal.uniqueId,
-          title: proposal.title,
-          creator,
-        });
+        sim.dao.addProposal(proposal);
+        recentEvents = [...recentEvents, ...eventBuffer].slice(-MAX_RECENT_EVENTS);
+        eventBuffer = [];
+        const snap = extractSnapshot(sim, recentEvents.slice(-20));
+        postOut({ type: 'stepComplete', snapshot: snap });
+        break;
+      }
+
+      case 'triggerShock': {
+        if (!sim) break;
+        const clampedSeverity = Math.max(0.05, Math.min(1, Math.abs(msg.severity)));
+        if (msg.kind === 'market_crash') {
+          sim.triggerMarketShock(-clampedSeverity * 0.5);
+        } else {
+          sim.blackSwanSchedule.push({
+            id: `manual_bs_${sim.currentStep}`,
+            step: sim.currentStep,
+            category: 'market_contagion',
+            name: msg.name?.trim() || 'Manual Black Swan Shock',
+            severity: clampedSeverity,
+            duration: 24,
+            effects: {
+              priceShock: -clampedSeverity * 0.4,
+              treasuryDrain: clampedSeverity * 0.1,
+              beliefShift: -clampedSeverity * 0.25,
+              participationDrop: clampedSeverity * 0.35,
+              fatigueSpike: clampedSeverity * 0.15,
+            },
+          });
+          sim.processBlackSwanEvents();
+        }
         recentEvents = [...recentEvents, ...eventBuffer].slice(-MAX_RECENT_EVENTS);
         eventBuffer = [];
         const snap = extractSnapshot(sim, recentEvents.slice(-20));

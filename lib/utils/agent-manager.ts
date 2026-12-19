@@ -236,9 +236,11 @@ export class AgentManager {
   }
 
   /**
-   * Add new members periodically if treasury has funds
+   * Add new members periodically if treasury has funds.
+   * Returns newly added members so callers avoid per-step Set diffing.
    */
-  addNewMembers(): void {
+  addNewMembers(): DAOMember[] {
+    const added: DAOMember[] = [];
     const agentClasses: AgentClass[] = [
       Developer,
       Investor,
@@ -299,6 +301,7 @@ export class AgentManager {
         this.simulation.dao.addMember(newAgent);
         this.simulation.schedule.add(newAgent);
         this.invalidateCache();
+        added.push(newAgent);
 
         // Fund the new member from existing treasury supply.
         this.simulation.dao.treasury.withdraw(
@@ -324,6 +327,7 @@ export class AgentManager {
         );
       }
     }
+    return added;
   }
 
   /**
@@ -331,8 +335,9 @@ export class AgentManager {
    * NOTE: Creates selection pressure favoring high-initial-reputation agents
    * (GovernanceExpert: 75, RiskManager: 60) over lower-rep types.
    * This is an intentional simplification documented in limitations.
+   * Returns culled members so callers avoid per-step Set diffing.
    */
-  cullMembers(): void {
+  cullMembers(): DAOMember[] {
     const agentsToRemove: DAOMember[] = [];
 
     for (const agent of this.simulation.dao.members) {
@@ -350,6 +355,7 @@ export class AgentManager {
       this.simulation.schedule.remove(agent);
       this.invalidateCache();
     }
+    return agentsToRemove;
   }
 
   /**

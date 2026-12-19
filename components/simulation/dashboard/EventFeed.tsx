@@ -20,6 +20,8 @@ const EVENT_COLORS: Record<string, string> = {
   delegation: 'text-purple-400',
   forum_topic: 'text-indigo-400',
   price_change: 'text-amber-400',
+  security_alert: 'text-rose-400',
+  governance_system: 'text-cyan-400',
 };
 
 const EVENT_ICONS: Record<string, string> = {
@@ -31,6 +33,8 @@ const EVENT_ICONS: Record<string, string> = {
   black_swan: '!',
   treasury_change: '$',
   price_change: '~',
+  security_alert: '!!',
+  governance_system: '#',
 };
 
 type EventCategory = 'governance' | 'market' | 'social' | 'system';
@@ -48,6 +52,8 @@ const CATEGORY_MAP: Record<string, EventCategory> = {
   member_joined: 'social',
   member_left: 'social',
   black_swan: 'system',
+  security_alert: 'system',
+  governance_system: 'governance',
 };
 
 const CATEGORY_COLORS: Record<EventCategory, string> = {

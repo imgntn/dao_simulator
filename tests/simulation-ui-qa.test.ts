@@ -66,8 +66,10 @@ describe('Simulation event publishing', () => {
 
     const originalAddNewMembers = sim.agentManager.addNewMembers.bind(sim.agentManager);
     sim.agentManager.addNewMembers = () => {
-      sim.dao.addMember(new DAOMember('deterministic_joiner', sim, 10, 1, 'Test'));
+      const joiner = new DAOMember('deterministic_joiner', sim, 10, 1, 'Test');
+      sim.dao.addMember(joiner);
       sim.agentManager.addNewMembers = originalAddNewMembers;
+      return [joiner];
     };
 
     await sim.step();

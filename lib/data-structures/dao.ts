@@ -82,6 +82,8 @@ export class DAO {
   governanceRuleName: string = 'majority'; // Active governance rule (set by simulation)
   governanceQuorumPercentage: number = 0.04;
   governanceApprovalThreshold: number = 0.5;
+  /** When true (default), Proposal.addVote clamps voting power to proposal-creation snapshot. */
+  snapshotProtectionEnabled: boolean = true;
   externalPartnerInteractProbability: number;
   violationProbability: number;
   reputationPenalty: number;

@@ -81,8 +81,13 @@ export abstract class BaseVotingStrategy implements VotingStrategy {
     const voteDecision = member.decideVote(proposal);
     const voteBool = voteDecision === 'yes';
 
-    member.votes.set(proposal.uniqueId, { vote: voteBool, weight });
-    proposal.addVote(member.uniqueId, voteBool, weight);
+    const accepted = proposal.addVote(member.uniqueId, voteBool, weight);
+    if (!accepted) {
+      return;
+    }
+
+    const effectiveWeight = proposal.votes.get(member.uniqueId)?.weight ?? weight;
+    member.votes.set(proposal.uniqueId, { vote: voteBool, weight: effectiveWeight });
 
     // Emit event for visualization
     if (member.model?.eventBus) {
@@ -91,7 +96,7 @@ export abstract class BaseVotingStrategy implements VotingStrategy {
         agentId: member.uniqueId,
         proposalId: proposal.uniqueId,
         vote: voteDecision,
-        weight,
+        weight: effectiveWeight,
       });
     }
   }

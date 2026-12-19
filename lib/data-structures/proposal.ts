@@ -123,8 +123,12 @@ export class Proposal {
       // Voting power = own tokens + staked + all delegated power (transitive)
       const votingPower = nonNegativeFinite(DelegationResolver.resolveVotingPower(member));
       this.votingPowerSnapshot.set(member.uniqueId, votingPower);
-      // Track total token supply (tokens + staked) for quorum denominator
-      totalSupply += nonNegativeFinite(member.tokens) + nonNegativeFinite(member.stakedTokens);
+      // Track total token supply (tokens + staked + delegated-out) for quorum denominator
+      let delegatedOut = 0;
+      for (const [, amount] of member.delegations) {
+        delegatedOut += nonNegativeFinite(amount);
+      }
+      totalSupply += nonNegativeFinite(member.tokens) + nonNegativeFinite(member.stakedTokens) + delegatedOut;
     }
     this.totalSupplySnapshot = totalSupply;
     this.quorumThresholdSnapshot = nonNegativeFinite(this.dao.governanceQuorumPercentage);
@@ -146,7 +150,12 @@ export class Proposal {
    * Called when someone votes directly - their delegated power should not count twice
    * This prevents double-voting through delegation
    */
-  revokeDelegationFor(delegatorId: string, delegateId: string, amount: number): void {
+  revokeDelegationFor(
+    delegatorId: string,
+    delegateId: string,
+    amount: number,
+    deductFromDelegateVote: boolean = false
+  ): void {
     const safeAmount = positiveFinite(amount);
     if (safeAmount === null) {
       return;
@@ -156,6 +165,26 @@ export class Proposal {
     const existingSupport = this.delegatedSupport.get(delegatorId);
     if (existingSupport !== undefined && existingSupport >= safeAmount) {
       this.delegatedSupport.set(delegatorId, existingSupport - safeAmount);
+    }
+
+    // Only when the delegator votes directly after their delegate already voted,
+    // deduct the delegator's delegated weight from the delegate's tally so tokens
+    // are never double-counted.
+    if (deductFromDelegateVote) {
+      const delegateVote = this.votes.get(delegateId);
+      if (delegateVote && !this.delegationRevokedFor.has(delegatorId)) {
+        const deduct = Math.min(safeAmount, delegateVote.weight);
+        if (deduct > 0) {
+          delegateVote.weight = Math.max(0, delegateVote.weight - deduct);
+          if (delegateVote.vote === 'abstain') {
+            this.votesAbstain = Math.max(0, this.votesAbstain - deduct);
+          } else if (delegateVote.vote === true) {
+            this.votesFor = Math.max(0, this.votesFor - deduct);
+          } else {
+            this.votesAgainst = Math.max(0, this.votesAgainst - deduct);
+          }
+        }
+      }
     }
 
     this.delegationRevokedFor.add(delegatorId);
@@ -197,7 +226,7 @@ export class Proposal {
       // Use snapshot voting power if available (prevents flash loan attacks)
       // If no snapshot, fall back to provided weight for backwards compatibility
       let effectiveWeight = providedWeight;
-      if (this.snapshotTaken) {
+      if (this.snapshotTaken && this.dao?.snapshotProtectionEnabled !== false) {
         const snapshotPower = this.votingPowerSnapshot.get(memberId);
         if (snapshotPower !== undefined) {
           // Member had no power at snapshot time — reject vote
@@ -240,7 +269,7 @@ export class Proposal {
       if (member && !this.isDelegationRevokedFor(memberId)) {
         for (const [delegateId, amount] of member.delegations.entries()) {
           if (amount > 0) {
-            this.revokeDelegationFor(memberId, delegateId, amount);
+            this.revokeDelegationFor(memberId, delegateId, amount, true);
           }
         }
       }

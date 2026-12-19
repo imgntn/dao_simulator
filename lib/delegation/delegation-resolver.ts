@@ -48,6 +48,7 @@ export class DelegationResolver {
    */
   static clearCache(): void {
     this.votingPowerCache.clear();
+    this.daoConfigs.clear();
     this.cacheStep = -1;
     this.cacheDaoId = '';
   }
@@ -155,13 +156,15 @@ export class DelegationResolver {
    * Used for transitive delegation calculation.
    */
   private static getReceivedDelegations(member: DAOMember, visited: Set<string>, depth: number = 1): number {
+    const { maxDepth, decayPerHop } = this.getEffectiveConfig(member.daoId);
+
     // Check depth limit
-    if (this.maxDepth > 0 && depth >= this.maxDepth) {
+    if (maxDepth > 0 && depth >= maxDepth) {
       return 0;
     }
 
-    const decayFactor = this.decayPerHop > 0
-      ? Math.pow(1 - this.decayPerHop, depth)
+    const decayFactor = decayPerHop > 0
+      ? Math.pow(1 - decayPerHop, depth)
       : 1;
 
     let total = 0;

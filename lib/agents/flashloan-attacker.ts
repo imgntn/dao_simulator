@@ -41,6 +41,8 @@ export interface FlashLoanConfig {
   preferredStrategy: FlashLoanStrategy;
   cooldownSteps: number;
   riskTolerance: number;
+  /** Borrow from external flash-loan lending pool instead of victim DAO treasury (default true). */
+  useExternalLiquidityPool?: boolean;
 }
 
 export interface FlashLoanStats {
@@ -97,6 +99,7 @@ export class FlashLoanAttacker extends DAOMember {
       preferredStrategy: 'vote_manipulation',
       cooldownSteps: 10,
       riskTolerance: 0.5,
+      useExternalLiquidityPool: true,
       ...config,
     };
 
@@ -384,8 +387,11 @@ export class FlashLoanAttacker extends DAOMember {
 
     if (fee > this.tokens) return;
 
+    const useExternal = this.attackConfig.useExternalLiquidityPool !== false;
     const token = this.model.dao.tokenSymbol;
-    const availableLiquidity = this.model.dao.treasury.getTokenBalance(token);
+    const availableLiquidity = useExternal
+      ? this.attackConfig.maxBorrowAmount
+      : this.model.dao.treasury.getTokenBalance(token);
 
     if (borrowAmount > availableLiquidity) {
       if (this.model.eventBus) {
@@ -402,7 +408,7 @@ export class FlashLoanAttacker extends DAOMember {
     this.activeLoan = {
       loanId,
       borrower: this.uniqueId,
-      lender: 'treasury',
+      lender: useExternal ? 'external_flash_pool' : 'treasury',
       amount: borrowAmount,
       fee,
       borrowedStep: this.model.currentStep,
@@ -411,10 +417,12 @@ export class FlashLoanAttacker extends DAOMember {
       successful: false,
     };
 
-    proposal.isMalicious = true;
-
-    this.model.dao.treasury.withdraw(token, borrowAmount, this.model.currentStep);
-    this.borrowedFromTreasury = borrowAmount;
+    if (!useExternal) {
+      this.model.dao.treasury.withdraw(token, borrowAmount, this.model.currentStep);
+      this.borrowedFromTreasury = borrowAmount;
+    } else {
+      this.borrowedFromTreasury = 0;
+    }
 
     const originalTokens = this.tokens;
     this.tokens += borrowAmount;
@@ -451,9 +459,16 @@ export class FlashLoanAttacker extends DAOMember {
     targetVote: boolean,
     borrowedAmount: number
   ): void {
-    proposal.addVote(this.uniqueId, targetVote, this.tokens);
-    this.votes.set(proposal.uniqueId, { vote: targetVote, weight: this.tokens });
-    this.markActive();
+    const accepted = proposal.addVote(this.uniqueId, targetVote, this.tokens);
+    const effectiveWeight = proposal.votes.get(this.uniqueId)?.weight ?? 0;
+    if (accepted) {
+      this.votes.set(proposal.uniqueId, { vote: targetVote, weight: effectiveWeight });
+      this.markActive();
+    }
+
+    // Flash loan actually amplified vote beyond attacker's pre-loan balance only if
+    // snapshot protection was disabled or bypassed.
+    const amplified = accepted && effectiveWeight > Math.max(0, this.tokens - borrowedAmount);
 
     if (this.model.eventBus) {
       this.model.eventBus.publish('flashloan_vote_cast', {
@@ -462,13 +477,15 @@ export class FlashLoanAttacker extends DAOMember {
         borrower: this.uniqueId,
         proposalId: proposal.uniqueId,
         vote: targetVote,
-        voteWeight: this.tokens,
+        voteWeight: effectiveWeight,
         borrowedAmount,
+        amplified,
       });
     }
 
     const newLeading = proposal.votesFor > proposal.votesAgainst ? true : false;
-    if (newLeading === targetVote) {
+    if (amplified && newLeading === targetVote) {
+      proposal.isMalicious = true;
       if (this.activeLoan) {
         this.activeLoan.successful = true;
       }
