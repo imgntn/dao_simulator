@@ -126,7 +126,7 @@ export class CalibrationValidator {
   async run(): Promise<ValidationRun> {
     const startedAt = new Date().toISOString();
     const startTime = Date.now();
-    const configHash = computeBaselineConfigHash();
+    const configHash = this.options.configHashOverride ?? computeBaselineConfigHash();
     const gitSha = this.detectGitSha();
     const runId = `run-${startTime}-${sha256(`${configHash}:${gitSha}:${startTime}`).slice(0, 12)}`;
 

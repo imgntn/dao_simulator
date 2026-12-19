@@ -10,6 +10,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { RESEARCH_STATUS, RESEARCH_STATUS_SUMMARY } from '@/lib/home/research-status';
 
 const CONTENT = `# DAO Simulator
 
@@ -66,9 +67,10 @@ Six decision briefs summarize findings in plain language:
 5. [Inter-DAO Cooperation](https://daosimulator.com/en#rq5) — What kinds of cross-DAO coordination actually work?
 6. [LLM Agent Reasoning](https://daosimulator.com/en#rq6) — Where do LLMs help governance, and where do they add risk?
 
-## Papers
+## Draft Research Sources
 
-- [Core Governance Paper (PDF)](https://daosimulator.com/api/artifacts/paper/main.pdf) — Full synthesis across all research questions
+Draft TeX sources are available from the Papers section of the project site. No compiled
+paper PDF is advertised until a verified artifact is published.
 
 ## Digital Twins
 

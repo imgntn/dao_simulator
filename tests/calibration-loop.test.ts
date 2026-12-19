@@ -281,7 +281,7 @@ describe('calibration validation loop — self-test', () => {
       version: 1,
       generatedAt: '2026-05-18T00:00:00Z',
       gitSha: 'unit-test',
-      configHash: computeBaselineConfigHash(),
+      configHash: TEST_CONFIG_HASH,
       perDao: {
         gitcoin: makeBaselineDao('gitcoin', 0.92),
         lido: makeBaselineDao('lido', 0.88),
@@ -295,6 +295,7 @@ describe('calibration validation loop — self-test', () => {
       episodesOverride: 2,
       stepsOverride: 50,
       runner: makeStubRunner(() => 0.6),
+      configHashOverride: TEST_CONFIG_HASH,
     });
 
     const run = await validator.run();
@@ -313,7 +314,7 @@ describe('calibration validation loop — self-test', () => {
       version: 1,
       generatedAt: '2026-05-18T00:00:00Z',
       gitSha: 'unit-test',
-      configHash: computeBaselineConfigHash(),
+      configHash: TEST_CONFIG_HASH,
       perDao: {
         gitcoin: makeBaselineDao('gitcoin', 0.92),
       },
@@ -326,6 +327,7 @@ describe('calibration validation loop — self-test', () => {
       episodesOverride: 2,
       stepsOverride: 50,
       runner: makeStubRunner(() => 0.918),
+      configHashOverride: TEST_CONFIG_HASH,
     });
 
     const run = await validator.run();

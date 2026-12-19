@@ -34,64 +34,23 @@ Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in your environment before logging in.
 
 ## 📦 Production Deployment
 
-### Option 1: Railway (Recommended)
+### Option 1: Coolify (production)
 
-1. **Install Railway CLI**:
+Coolify is the production deployment path for this repository. The application is connected to GitHub and deploys the `main` branch; GitHub Actions are not used.
+
+1. In Coolify, confirm the repository, `main` branch, build pack, and domain.
+2. Keep production secrets in Coolify's environment settings. Do not copy them into the repository or a shell command.
+3. Deploy the latest commit from the application page and wait for the health check to become healthy.
+4. Verify from Git Bash:
+
 ```bash
-npm i -g @railway/cli
-railway login
+curl -fsS https://daosimulator.com/api/healthz
+curl -fsS https://daosimulator.com/api/healthz/simulate
 ```
 
-2. **Set Environment Variables**:
-```bash
-railway variables set API_KEY=$(openssl rand -base64 32)
-railway variables set NEXTAUTH_SECRET=$(openssl rand -base64 32)
-railway variables set NEXTAUTH_URL=https://your-app.railway.app
-railway variables set ADMIN_PASSWORD=YourStrongPassword
-railway variables set NODE_ENV=production
-```
+If a deploy is unhealthy, use Coolify's deployment history to roll back to the last healthy image, then re-run the readiness checks.
 
-3. **Add Redis** (in Railway dashboard):
-   - Add Redis plugin
-   - Copy REDIS_URL from plugin
-   - Set `USE_REDIS=true`
-
-4. **Add PostgreSQL** (optional, for analytics):
-   - `railway add -d postgres` or add via dashboard
-   - `DATABASE_URL` is set automatically
-   - Analytics runs without it (graceful no-op)
-
-4. **Deploy**:
-```bash
-railway up
-```
-
-### Option 2: Vercel
-
-1. **Install Vercel CLI**:
-```bash
-npm i -g vercel
-vercel login
-```
-
-2. **Set Environment Variables**:
-```bash
-vercel env add API_KEY
-vercel env add NEXTAUTH_SECRET
-vercel env add NEXTAUTH_URL
-vercel env add ADMIN_PASSWORD
-```
-
-3. **Add Redis**:
-   - Use Upstash Redis (vercel.com/integrations/upstash)
-   - Or set REDIS_URL manually
-
-4. **Deploy**:
-```bash
-vercel --prod
-```
-
-### Option 3: Docker
+### Option 2: Docker
 
 The repository includes a production-oriented `Dockerfile` and `docker-compose.yml` with Redis and PostgreSQL services.
 
@@ -145,10 +104,9 @@ docker run -d -p 6379:6379 redis:alpine
 
 ### Production Options
 
-1. **Railway** - Add Redis plugin (1-click)
-2. **Upstash** - https://upstash.com (serverless Redis)
-3. **Redis Cloud** - https://redis.com/redis-enterprise-cloud/
-4. **AWS ElastiCache** - For AWS deployments
+1. **Upstash** - https://upstash.com (serverless Redis)
+2. **Redis Cloud** - https://redis.com/redis-enterprise-cloud/
+3. **AWS ElastiCache** - For AWS deployments
 
 ## 📊 Checkpoint Storage
 
@@ -205,6 +163,8 @@ curl https://your-domain.com/api/simulation?id=sim_123
 redis-cli INFO stats
 redis-cli KEYS "dao-sim:*"
 ```
+
+Before a release, run `npm run test:e2e:production` locally. It checks CSP, hydration, simulator interactivity, and readiness before the Coolify deploy.
 
 ## 🐛 Troubleshooting
 

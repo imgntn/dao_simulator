@@ -27,6 +27,7 @@
     "test:e2e:headed": "node scripts/test-e2e.js --headed",
     "test:e2e:report": "playwright show-report",
     "test:e2e:smoke": "node scripts/test-e2e.js --project=smoke",
+    "test:e2e:production": "npm run build && node scripts/test-e2e.js --production --project=production",
     "test:e2e:report-card": "node scripts/test-e2e.js --project=report-card",
     "test:e2e:api": "node scripts/test-e2e.js --project=api",
     "test:e2e:dashboard": "node scripts/test-e2e.js --project=dashboard",
@@ -105,17 +106,18 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.5",
-    "@eslint/js": "^9.39.4",
+    "@axe-core/playwright": "^4.13.0",
+    "@eslint/eslintrc": "^3.3.6",
+    "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.55.1",
-    "@tailwindcss/postcss": "^4",
+    "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitest/coverage-v8": "^4.1.5",
     "baseline-browser-mapping": "^2.10.0",
-    "eslint": "^9.39.4",
-    "eslint-config-next": "^16.2.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.3.1",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.0.1",
     "flatted": "^3.4.2",
@@ -123,12 +125,13 @@
     "tailwindcss": "^4",
     "tsx": "^4.20.6",
     "typescript": "^5",
-    "typescript-eslint": "^8.58.0",
+    "typescript-eslint": "^8.67.0",
     "vitest": "^4.1.5"
   },
   "overrides": {
-    "brace-expansion@^1.1.7": "1.1.13",
+    "brace-expansion@^1.1.7": "1.1.18",
+    "js-yaml": "4.3.1",
     "picomatch@^4.0.3": "4.0.4",
-    "postcss": "8.5.12"
+    "postcss": "8.5.26"
   }
 }

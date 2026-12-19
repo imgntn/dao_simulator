@@ -184,6 +184,9 @@ export default function SimulationPageClient() {
           updateConfig(otherConfig);
         }
         initialize(profiles, market);
+        if (new URLSearchParams(window.location.search).get('guided') === '1') {
+          setShowPresetWizard(true);
+        }
       })
       .catch(err => {
         console.error('Failed to load simulation data:', err);
@@ -255,13 +258,18 @@ export default function SimulationPageClient() {
   }
 
   if (isMobile) {
-    return <MobileSimView />;
+    return (
+      <main>
+        <MobileSimView onOpenWizard={() => setShowPresetWizard(true)} />
+        {showPresetWizard && <ScenarioPresetWizard onClose={() => setShowPresetWizard(false)} />}
+      </main>
+    );
   }
 
   const showSidebar = activeTab !== 'research' && activeTab !== 'multirun';
 
   return (
-    <div
+    <main
       data-sim-root
       className="sim-layout bg-[var(--sim-bg)] text-[var(--sim-text)]"
     >
@@ -404,7 +412,7 @@ export default function SimulationPageClient() {
       {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} />}
       {showPresetWizard && <ScenarioPresetWizard onClose={() => setShowPresetWizard(false)} />}
       <Tutorial />
-    </div>
+    </main>
   );
 }
 
@@ -415,6 +423,11 @@ function buildPanelContent(activeTab: SimTab): Record<string, React.ReactNode> {
       <div data-tutorial="transport">
         <ControlPanel />
       </div>
+    ),
+    'outcome-summary': (
+      <CollapsiblePanel id="outcome-summary" title="Outcome summary">
+        <OutcomeSummary />
+      </CollapsiblePanel>
     ),
     'floor-nav': <FloorNav />,
     'metrics-dashboard': (

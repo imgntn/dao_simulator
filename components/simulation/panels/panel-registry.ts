@@ -36,6 +36,7 @@ export function getPanelsByCategory(category: PanelDefinition['category']): Pane
 /** Default panel IDs and their order — metrics/charts first, reference last */
 export const DEFAULT_PANEL_ORDER = [
   'transport',
+  'outcome-summary',
   'floor-nav',
   'metrics-dashboard',
   'explainability',

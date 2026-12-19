@@ -170,8 +170,8 @@ test.describe('Touch Interactions', () => {
     const playButton = page.getByRole('button', { name: 'Start simulation', exact: true });
     const buttonBox = await playButton.boundingBox();
     if (buttonBox) {
-      expect(buttonBox.height).toBeGreaterThanOrEqual(32);
-      expect(buttonBox.width).toBeGreaterThanOrEqual(32);
+      expect(buttonBox.height).toBeGreaterThanOrEqual(44);
+      expect(buttonBox.width).toBeGreaterThanOrEqual(44);
     }
   });
 
