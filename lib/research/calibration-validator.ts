@@ -56,6 +56,8 @@ export interface ValidatorOptions {
   baselineVersion: number;
   /** Optional injection point for tests to inject a stub runner. */
   runner?: BacktestRunner;
+  /** Optional config hash override for deterministic unit tests. */
+  configHashOverride?: string;
   /** Injection point for replay tests; production executes ExperimentRunner. */
   experimentExecutor?: (config: ExperimentConfig) => Promise<ExperimentSummary>;
 }

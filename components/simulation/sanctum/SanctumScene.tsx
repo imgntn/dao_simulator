@@ -1622,17 +1622,11 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const [hoveredAgent, setHoveredAgent] = useState<VisualAgentDraw | null>(null);
   const [selectedAgentPosition, setSelectedAgentPosition] = useState<{ x: number; y: number } | null>(null);
   const [visualStats, setVisualStats] = useState<SanctumRendererStats | null>(null);
-  const [showPerformanceDiagnostics, setShowPerformanceDiagnostics] = useState(false);
   const dragStart       = useRef<{ mx: number; my: number; px: number; py: number } | null>(null);
   const lastTouchDist   = useRef<number | null>(null);
   const containerRef    = useRef<HTMLDivElement>(null);
   const pendingPan      = useRef<{ x: number; y: number } | null>(null);
   const panFrame        = useRef<number | null>(null);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setShowPerformanceDiagnostics(params.get('debug') === 'performance');
-  }, []);
 
   useEffect(() => {
     if (!targetHall) return;

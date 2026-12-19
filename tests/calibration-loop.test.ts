@@ -49,6 +49,8 @@ import {
   EXPERIMENT_REPLAY_CONFIG_FILES,
 } from '../lib/research/experiment-baseline-identity';
 
+const TEST_CONFIG_HASH = 'unit-test-config-hash';
+
 const AVAILABLE_ACCURACY_METRICS = [
   'proposal_frequency_error',
   'pass_rate_error',

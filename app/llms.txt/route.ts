@@ -10,7 +10,6 @@
  */
 
 import { NextResponse } from 'next/server';
-import { RESEARCH_STATUS, RESEARCH_STATUS_SUMMARY } from '@/lib/home/research-status';
 
 const CONTENT = `# DAO Simulator
 

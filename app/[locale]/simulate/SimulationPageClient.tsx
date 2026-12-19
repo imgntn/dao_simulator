@@ -33,6 +33,7 @@ import { CollapsiblePanel } from '@/components/simulation/panels/CollapsiblePane
 import { SimulationCommandBar } from '@/components/simulation/SimulationCommandBar';
 import { ScenarioPresetWizard } from '@/components/simulation/ScenarioPresetWizard';
 import { LiveExplainabilityPanel } from '@/components/simulation/LiveExplainabilityPanel';
+import { OutcomeSummary } from '@/components/simulation/OutcomeSummary';
 import { useTutorialStore } from '@/lib/browser/tutorial-store';
 import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
 

@@ -61,7 +61,11 @@ function ProposalRow({ proposal }: { proposal: ProposalSnapshot }) {
   );
 }
 
-export function MobileSimView() {
+interface MobileSimViewProps {
+  onOpenWizard?: () => void;
+}
+
+export function MobileSimView({ onOpenWizard }: MobileSimViewProps = {}) {
   const snapshot = useActiveSnapshot();
   const pathname = usePathname();
   const locale = pathname?.split('/')[1] || 'en';
@@ -81,6 +85,15 @@ export function MobileSimView() {
           </Link>
         </div>
         <div className="flex items-center gap-1.5">
+          {onOpenWizard && (
+            <button
+              type="button"
+              onClick={onOpenWizard}
+              className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-1 text-[11px] font-medium text-[var(--sim-text-secondary)]"
+            >
+              Presets
+            </button>
+          )}
           <ThemeToggle />
           <ShareButton />
           <FeedbackButton />
