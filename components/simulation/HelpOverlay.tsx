@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTutorialStore } from '@/lib/browser/tutorial-store';
 
 interface Props {
@@ -9,8 +9,11 @@ interface Props {
 
 export function HelpOverlay({ onClose }: Props) {
   const startTutorial = useTutorialStore(s => s.start);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -18,7 +21,10 @@ export function HelpOverlay({ onClose }: Props) {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      previouslyFocused?.focus?.();
+    };
   }, [onClose]);
 
   const handleTutorial = () => {
@@ -44,6 +50,7 @@ export function HelpOverlay({ onClose }: Props) {
             DAO Simulator — Help
           </h2>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close help dialog"
@@ -109,6 +116,7 @@ export function HelpOverlay({ onClose }: Props) {
               <Shortcut keys="&rarr; / ." action="Step forward" />
               <Shortcut keys="Shift+R" action="Reset simulation" />
               <Shortcut keys="1-5" action="Navigate to hall" />
+              <Shortcut keys="0" action="Reset camera view" />
               <Shortcut keys="Esc" action="Close dialog / exit time-travel" />
               <Shortcut keys="L" action="Jump to LIVE" />
               <Shortcut keys="P" action="Toggle Proposals drawer" />

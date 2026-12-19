@@ -22,6 +22,7 @@ const EVENT_CATEGORIES = [
 export function ScenarioBuilder() {
   const config = useSimulationStore(s => s.config);
   const updateConfig = useSimulationStore(s => s.updateConfig);
+  const injectConfig = useSimulationStore(s => s.injectConfig);
   const reset = useSimulationStore(s => s.reset);
   const applyCurated = useCallback(
     (patch: Partial<BrowserSimConfig>) => {
@@ -140,6 +141,34 @@ export function ScenarioBuilder() {
             type="checkbox"
             checked={Boolean(config.learningEnabled)}
             onChange={e => updateConfig({ learningEnabled: e.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-2 cursor-pointer" title="Toggle proposal-creation voting-power snapshots (disable to test flash-loan vulnerability)">
+          <span className="text-[var(--sim-text-muted)]">Snapshot Protection (Flash-Loan Defense)</span>
+          <input
+            type="checkbox"
+            checked={config.snapshotProtectionEnabled !== false}
+            onChange={e => {
+              updateConfig({ snapshotProtectionEnabled: e.target.checked });
+              injectConfig({ snapshotProtectionEnabled: e.target.checked });
+            }}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-2">
+          <span className="text-[var(--sim-text-muted)]">
+            Live Voting Activity ({Math.round((config.votingActivity ?? 0.3) * 100)}%)
+          </span>
+          <input
+            type="range"
+            min={5}
+            max={100}
+            step={5}
+            value={Math.round((config.votingActivity ?? 0.3) * 100)}
+            onChange={e => {
+              const val = Number(e.target.value) / 100;
+              updateConfig({ votingActivity: val });
+              injectConfig({ votingActivity: val });
+            }}
           />
         </label>
         <label className="flex items-center justify-between gap-2">

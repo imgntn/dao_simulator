@@ -5,6 +5,7 @@ import { useSimulationStore } from '@/lib/browser/simulation-store';
 import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
 import { useAnalytics } from '@/components/analytics/AnalyticsProvider';
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
+import { SCENARIO_CATALOG } from '@/lib/browser/scenario-catalog';
 import { AGENT_FLOORS, TYPE_COLOR_MAP, AGENT_TYPE_INFO } from './agent-taxonomy';
 
 const DAO_DISPLAY_NAMES: Record<string, string> = {
@@ -154,6 +155,12 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
       governanceQuorumPercentage: 0.20,
     },
   },
+  ...SCENARIO_CATALOG.map(sc => ({
+    id: sc.id,
+    label: sc.label,
+    description: sc.desc,
+    config: sc.patch,
+  })),
 ];
 
 function isConfigDirty(config: BrowserSimConfig, lastSent: BrowserSimConfig | null): boolean {

@@ -1613,6 +1613,12 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
 
   useEffect(() => {
     if (!targetHall) return;
+    if (targetHall === 'all') {
+      setFollowedAgentId(null);
+      setZoom(1.0);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
     const hallView: Record<string, { x: number; y: number; z: number }> = {
       market: { x: 180, y: -135, z: 2.15 },
       governance: { x: 0, y: 300, z: 2.15 },
@@ -1752,6 +1758,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   // ── Ceremony tracking ──────────────────────────────────────────
   const [showPerfHud, setShowPerfHud] = useState(false);
   const [showProposals, setShowProposals] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [momentBanner, setMomentBanner] = useState<{ text: string; tone: 'gold' | 'rose' | 'storm'; step: number } | null>(null);
@@ -2018,6 +2025,23 @@ useEffect(() => {
         />
       ) : null}
       {/* Compact corner toggles for Perf HUD & Opt-in Chimes */}
+      {showLegend && (
+        <div
+          data-ui-interactive
+          className="pointer-events-auto absolute left-3 top-[5.25rem] z-30 rounded border px-2.5 py-2 text-[10px] font-mono shadow-lg space-y-1"
+          style={{
+            borderColor: 'rgba(196,144,32,0.4)',
+            background: 'rgba(8,4,20,0.92)',
+            color: 'rgba(242,220,162,0.9)',
+          }}
+        >
+          <div className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: '#D86018' }} /> Vote FOR</div>
+          <div className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: '#7050B8' }} /> Vote AGAINST</div>
+          <div className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: '#F43F5E' }} /> Attacker Threat Halo</div>
+          <div className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full border border-[#E8C050]" /> Selected Agent (0: Reset)</div>
+          <div className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-3" style={{ background: '#E8C050' }} /> Delegation Stream (D)</div>
+        </div>
+      )}
       <div className="pointer-events-auto absolute left-3 top-14 z-30 flex items-center gap-1.5" data-ui-interactive>
         <button
           type="button"
@@ -2045,6 +2069,20 @@ useEffect(() => {
           aria-pressed={audioEnabled}
         >
           {audioEnabled ? 'Sound On' : 'Sound Off'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowLegend(v => !v)}
+          className="rounded border px-2 py-0.5 text-[10px] font-mono transition-colors"
+          style={{
+            borderColor: showLegend ? MG_LT : 'rgba(196,144,32,0.3)',
+            background: 'rgba(10,6,24,0.78)',
+            color: showLegend ? MG_LT : 'rgba(232,192,80,0.65)',
+          }}
+          title="Toggle visual key legend"
+          aria-pressed={showLegend}
+        >
+          Legend
         </button>
         <button
           type="button"

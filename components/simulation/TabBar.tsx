@@ -58,9 +58,18 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
     trackEvent(`${ANALYTICS_EVENTS.TAB_CHANGED}:${tab}`);
   };
 
+  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const nextIdx = e.key === 'ArrowRight'
+      ? (idx + 1) % primaryTabs.length
+      : (idx - 1 + primaryTabs.length) % primaryTabs.length;
+    handleTabChange(primaryTabs[nextIdx].id);
+  };
+
   return (
     <div className="flex px-3 overflow-x-auto scrollbar-none -mb-px" role="tablist">
-      {primaryTabs.map(tab => {
+      {primaryTabs.map((tab, idx) => {
         const isActive = activeTab === tab.id;
         return (
           <button
@@ -69,6 +78,7 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => handleTabChange(tab.id)}
+            onKeyDown={e => handleTabKeyDown(e, idx)}
             className="relative px-3.5 py-2.5 text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 flex items-center gap-1.5"
             style={{
               color: isActive ? 'var(--mucha-gold-lt, #E8C050)' : 'var(--sim-text-muted)',

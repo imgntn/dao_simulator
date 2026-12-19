@@ -11,18 +11,26 @@ export function ExportButton() {
   const annotations = useSimulationStore(s => s.annotations);
   const { trackEvent } = useAnalytics();
   const [open, setOpen] = useState(false);
+  const [exportedLabel, setExportedLabel] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click
+  // Close dropdown on outside click or Escape
   useEffect(() => {
     if (!open) return;
-    const handler = (e: MouseEvent) => {
+    const onMouseDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   const downloadBlob = useCallback((content: string, filename: string, mime: string) => {
@@ -34,6 +42,8 @@ export function ExportButton() {
     a.click();
     URL.revokeObjectURL(url);
     setOpen(false);
+    setExportedLabel('Exported!');
+    setTimeout(() => setExportedLabel(null), 2000);
   }, []);
 
   const exportCSV = useCallback(() => {
@@ -105,27 +115,39 @@ export function ExportButton() {
   return (
     <div ref={menuRef} className="relative">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
         className="px-2.5 py-1 rounded text-xs font-medium bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text-muted)] hover:text-[var(--sim-text-secondary)] transition-colors"
         title="Export data"
       >
-        Export
+        {exportedLabel ?? 'Export'}
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 bg-[var(--sim-surface)] border border-[var(--sim-border)] rounded shadow-lg z-50 min-w-[140px]">
+        <div
+          role="menu"
+          className="absolute right-0 top-full mt-1 bg-[var(--sim-surface)] border border-[var(--sim-border)] rounded shadow-lg z-50 min-w-[140px]"
+        >
           <button
+            type="button"
+            role="menuitem"
             onClick={exportCSV}
             className="w-full text-left px-3 py-2 text-xs hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text-secondary)]"
           >
             Export CSV
           </button>
           <button
+            type="button"
+            role="menuitem"
             onClick={exportJSON}
             className="w-full text-left px-3 py-2 text-xs hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text-secondary)]"
           >
             Export JSON
           </button>
           <button
+            type="button"
+            role="menuitem"
             onClick={exportEvents}
             className="w-full text-left px-3 py-2 text-xs hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text-secondary)]"
           >

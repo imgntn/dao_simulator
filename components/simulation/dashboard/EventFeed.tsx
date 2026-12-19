@@ -153,6 +153,15 @@ export function EventFeed({ className = '' }: Props) {
       .slice(-12);
   }, [displayEvents, activeCategories]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<EventCategory, number> = { governance: 0, market: 0, social: 0, system: 0 };
+    for (const ev of events) {
+      const cat = CATEGORY_MAP[ev.type] ?? 'system';
+      counts[cat] += 1;
+    }
+    return counts;
+  }, [events]);
+
   const toggleCategory = (cat: EventCategory) => {
     setActiveCategories(prev => {
       const next = new Set(prev);
@@ -186,7 +195,7 @@ export function EventFeed({ className = '' }: Props) {
               backgroundColor: activeCategories.has(cat) ? `${CATEGORY_COLORS[cat]}20` : 'transparent',
             }}
           >
-            {cat}
+            {cat} <span className="ml-0.5 opacity-75">{categoryCounts[cat]}</span>
           </button>
         ))}
         <div className="flex-1" />

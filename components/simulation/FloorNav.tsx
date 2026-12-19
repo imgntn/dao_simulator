@@ -12,6 +12,20 @@ export function FloorNav() {
       <span className="text-[10px] text-[var(--sim-text-dim)] uppercase tracking-wider self-center mr-1">
         Hall
       </span>
+      <button
+        type="button"
+        onClick={() => setTargetFloor('all')}
+        aria-pressed={!targetFloor || targetFloor === 'all'}
+        aria-label="Reset view to all halls (0)"
+        title="0: Reset view to full Sanctum"
+        className={`px-2 py-1 rounded text-[10px] font-mono font-medium transition-all border ${
+          !targetFloor || targetFloor === 'all'
+            ? 'border-[var(--sim-accent)] bg-[var(--sim-accent-bg)] text-[var(--sim-accent)]'
+            : 'border-transparent text-[var(--sim-text-muted)] hover:text-[var(--sim-text)]'
+        }`}
+      >
+        0 · All
+      </button>
       {FLOORS.map((floor, index) => {
         const isActive = targetFloor === floor.id;
         return (
