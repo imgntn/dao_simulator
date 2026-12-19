@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextResponse } from 'next/server';
+import { noStoreHeaders } from '@/lib/utils/http-safety';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 export function GET() {
   return NextResponse.json(
-    { ok: true, service: "daosimulator" },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
+    { ok: true, service: 'daosimulator' },
+    { headers: noStoreHeaders() }
   );
 }

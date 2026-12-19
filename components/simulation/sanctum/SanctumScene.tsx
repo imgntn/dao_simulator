@@ -15,6 +15,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { playSanctumTone } from '@/lib/browser/sanctum-audio';
 import { ProposalDrawer } from './ProposalDrawer';
+import { formatMoney, formatPct, compactNumber } from '@/lib/ui/format';
+import './sanctum-animations.css';
 import { useBranchStore } from '@/lib/browser/branch-store';
 import type { PerformanceAverages, SanctumRendererMode, SanctumRendererStats, ThreeRendererStats, VisualSceneDrawStats } from '@/lib/browser/renderer-stats';
 import { averagePerformanceSamples, getPerformanceHealth } from '@/lib/browser/renderer-stats';
@@ -1574,29 +1576,6 @@ function CreatureInspector({
 }
 
 // ═══════════════════════════════════════════════════════════════════
-//   Utils
-// ═══════════════════════════════════════════════════════════════════
-
-function formatMoney(n: number): string {
-  if (!Number.isFinite(n)) return '—';
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
-  if (abs >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (abs >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
-  return `${n.toFixed(0)}`;
-}
-function formatPct(n: number): string {
-  if (!Number.isFinite(n)) return '—';
-  return `${(n * 100).toFixed(0)}%`;
-}
-function compactNumber(n: number): string {
-  if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(n) >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return n.toFixed(0);
-}
-
-// ═══════════════════════════════════════════════════════════════════
 //   Root component
 // ═══════════════════════════════════════════════════════════════════
 
@@ -2082,86 +2061,6 @@ useEffect(() => {
       )}
 
       {!isPreview && <TimelineScrubber />}
-
-      {/* Animations */}
-      <style jsx global>{`
-        @keyframes creature-breath-kf {
-          0%,100% { transform: translateY(0) scaleY(1); }
-          50%      { transform: translateY(-0.7px) scaleY(1.016); }
-        }
-        .creature-breath {
-          animation: creature-breath-kf 3.5s ease-in-out infinite;
-          will-change: transform;
-        }
-        @keyframes creature-walk-kf {
-          0%   { transform: translateY(0) rotate(0deg) scaleY(1); }
-          20%  { transform: translateY(-3px) rotate(-5deg) scaleY(1.02); }
-          40%  { transform: translateY(-0.5px) rotate(2deg) scaleY(0.99); }
-          60%  { transform: translateY(-3px) rotate(-3deg) scaleY(1.02); }
-          80%  { transform: translateY(-1px) rotate(4deg) scaleY(0.99); }
-          100% { transform: translateY(0) rotate(0deg) scaleY(1); }
-        }
-        .creature-walk {
-          animation: creature-walk-kf 0.48s ease-in-out 4;
-          will-change: transform;
-        }
-        @keyframes ceremony-glow-kf {
-          0%,100% { opacity: 0.4; }
-          50%     { opacity: 0.65; }
-        }
-        .ceremony-glow { animation: ceremony-glow-kf 0.7s ease-in-out infinite; }
-
-        @keyframes proposal-pulse-kf {
-          0%,100% { opacity: 0.72; transform: scale(1); }
-          50% { opacity: 1; transform: scale(1.035); }
-        }
-        .proposal-pulse {
-          animation: proposal-pulse-kf 2.4s ease-in-out infinite;
-          transform-box: fill-box;
-          transform-origin: center;
-        }
-
-        @keyframes event-pulse-ring-kf {
-          0% { opacity: 0.9; transform: scale(0.72); }
-          100% { opacity: 0; transform: scale(1.7); }
-        }
-        .event-pulse-ring {
-          animation: event-pulse-ring-kf 1.4s ease-out infinite;
-          transform-box: fill-box;
-          transform-origin: center;
-        }
-
-        .delegation-overlay path {
-          vector-effect: non-scaling-stroke;
-        }
-
-        @keyframes rain-fall-kf {
-          0%   { transform: translateY(0px);  opacity: 0.6; }
-          100% { transform: translateY(750px); opacity: 0.1; }
-        }
-        .rain-drop { animation: rain-fall-kf 0.5s linear infinite; }
-
-        @keyframes storm-tint-kf {
-          0%,100% { opacity: 0.1; }
-          50%     { opacity: 0.18; }
-        }
-        .storm-tint { animation: storm-tint-kf 3s ease-in-out infinite; }
-
-        @keyframes lightning-kf {
-          0%,88%,100% { opacity: 0; }
-          90%  { opacity: 0.22; }
-          92%  { opacity: 0; }
-          94%  { opacity: 0.15; }
-          96%  { opacity: 0; }
-        }
-        .lightning-flash { animation: lightning-kf 5s ease-in-out infinite; }
-
-        @media (prefers-reduced-motion: reduce) {
-          .creature-breath, .creature-walk, .ceremony-glow,
-          .proposal-pulse, .event-pulse-ring,
-          .rain-drop, .storm-tint, .lightning-flash { animation: none !important; }
-        }
-      `}</style>
     </div>
   );
 }

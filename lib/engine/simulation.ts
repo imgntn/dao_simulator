@@ -13,6 +13,9 @@ import { EventEngine } from '../utils/event-engine';
 import { EventLogger, IndexedDBEventLogger } from '../utils/event-logger';
 import { createDQNPolicyForAgent, type RLTierMode } from '../agents/learning/rl-tier-bridge';
 import type { DQNMixin } from '../agents/learning/dqn-mixin';
+import { stepDQNPolicies as runDQNPolicyStep, type DQNTransitionRecord } from './dqn-controller';
+import { disburseApprovedProposal as runProposalDisbursement, settleProposalBond as runSettleProposalBond } from './proposal-disbursement';
+import { executeTreasuryBuybacks } from './buyback-policy';
 import { AgentManager } from '../utils/agent-manager';
 import { settings, SimulationSettings } from '../config/settings';
 import { annualRateToStepRate } from '../research/economic-assumptions';
@@ -259,7 +262,7 @@ export class DAOSimulation extends Model {
   adaptiveEpsilon: number;
   rlTier: RLTierMode = 'tabular';
   dqnPolicies: Map<string, DQNMixin> = new Map();
-  private dqnLastTransitions: Map<string, { state: number[]; action: number; wealthBefore: number }> = new Map();
+  private dqnLastTransitions: Map<string, DQNTransitionRecord> = new Map();
   priceVolatility: number;
   treasuryProtocolAnnualYield: number;
   simulationStepsPerYear: number;
@@ -2109,159 +2112,23 @@ export class DAOSimulation extends Model {
   }
 
   private settleProposalBond(proposal: Proposal, refundEligible: boolean, reason: string): void {
-    if (proposal.bondAmount <= 0 || proposal.bondRefunded || proposal.bondSlashed) {
-      return;
-    }
-
-    const creator = this.dao.members.find(m => m.uniqueId === proposal.creator);
-    if (refundEligible && proposal.quorumMet && creator) {
-      const token = this.dao.getPrimaryTokenSymbol();
-      const refundable = Math.min(
-        proposal.bondAmount,
-        this.dao.treasury.getTokenBalance(token)
-      );
-      if (refundable > 0) {
-        this.dao.treasury.withdraw(token, refundable, this.currentStep);
-        creator.tokens += refundable;
-      }
-      proposal.bondRefunded = true;
-      this.eventBus.publish('proposal_bond_refunded', {
-        step: this.currentStep,
-        proposalId: proposal.uniqueId,
-        creator: proposal.creator,
-        amount: refundable,
-        reason,
-      });
-      return;
-    }
-
-    proposal.bondSlashed = true;
-    this.eventBus.publish('proposal_bond_slashed', {
-      step: this.currentStep,
-      proposalId: proposal.uniqueId,
-      creator: proposal.creator,
-      amount: proposal.bondAmount,
-      reason,
-    });
+    runSettleProposalBond(this.dao, this.eventBus, this.currentStep, proposal, refundEligible, reason);
   }
 
-  /**
-   * Disburse approved proposal funding from treasury to creator/project while
-   * respecting treasuryPolicy.maxSpendFraction and preserving token conservation.
-   */
   private disburseApprovedProposal(proposal: Proposal): void {
-    if (proposal.fundingGoal <= 0) return;
-    const token = this.dao.getPrimaryTokenSymbol();
-    const available = this.dao.treasury.getTokenBalance(token);
-    if (available <= 0) return;
-
-    const creator = this.dao.members.find(m => m.uniqueId === proposal.creator);
-    if (!creator) return;
-
-    const maxSpendFrac = this.dao.treasuryPolicy.enabled
-      ? Math.max(0.01, Math.min(1, this.dao.treasuryPolicy.maxSpendFraction))
-      : 0.25;
-    const maxDisbursable = available * maxSpendFrac;
-    const remainingGoal = Math.max(0, proposal.fundingGoal - proposal.currentFunding);
-    const targetDisbursement = Math.min(remainingGoal, maxDisbursable);
-    if (targetDisbursement <= 0) return;
-
-    const disbursed = this.dao.treasury.withdraw(token, targetDisbursement, this.currentStep, {
-      source: 'treasury:liquid',
-      destination: `member:${creator.uniqueId}`,
-      event: 'proposal_funding_disbursement',
-    });
-    if (disbursed > 0) {
-      creator.tokens += disbursed;
-      proposal.currentFunding += disbursed;
-      if (proposal.project) {
-        proposal.project.currentFunding += disbursed;
-      }
-      this.eventBus.publish('treasury_change', {
-        step: this.currentStep,
-        amount: -disbursed,
-        reason: `proposal_approved:${proposal.uniqueId}`,
-        newBalance: this.dao.treasury.funds,
-      });
-    }
+    runProposalDisbursement(this.dao, this.eventBus, this.currentStep, proposal);
   }
 
   /**
    * Perform treasury buybacks if conditions are met
    */
   performBuybacks(): void {
-    const treasury = this.dao.treasury;
-    const token = this.dao.getPrimaryTokenSymbol();
-    const price = treasury.getTokenPrice(token);
-    const funds = treasury.funds;
-
-    const policy = this.dao.treasuryPolicy;
-    const minReserve = policy.enabled
-      ? policy.targetReserve
-      : constants.MIN_TREASURY_RESERVE;
-    const available = Math.max(0, funds - minReserve);
-    const maxSpend = policy.enabled
-      ? available * policy.maxSpendFraction
-      : funds * constants.BUYBACK_PERCENTAGE;
-
-    if (
-      funds >= constants.BUYBACK_FUND_THRESHOLD &&
-      price < constants.BUYBACK_PRICE_THRESHOLD &&
-      available > 0
-    ) {
-      const buybackAmount = Math.min(funds * constants.BUYBACK_PERCENTAGE, maxSpend);
-
-      // If treasury holds stablecoin and a primary/stable AMM pool exists,
-      // route buyback through the AMM first so price impact is market-driven.
-      const stableSymbol = this.initialConfig.stablecoin_symbol ?? 'USDC';
-      const stableBal = treasury.getTokenBalance(stableSymbol);
-      let boughtFromPool = 0;
-      if (stableBal > 0) {
-        const poolKey = `${token}-${stableSymbol}`;
-        const reverseKey = `${stableSymbol}-${token}`;
-        const pool = treasury.pools.get(poolKey) ?? treasury.pools.get(reverseKey);
-        if (pool) {
-          const stableSpend = Math.min(stableBal * 0.2, buybackAmount * Math.max(price, 0.01));
-          if (stableSpend > 0) {
-            const withdrawnStable = treasury.withdraw(stableSymbol, stableSpend, this.currentStep, {
-              source: 'treasury:liquid',
-              destination: `amm:${poolKey}`,
-              event: 'treasury_buyback_swap_in',
-            });
-            boughtFromPool = pool.swap(stableSymbol, withdrawnStable, this.currentStep);
-            if (boughtFromPool > 0) {
-              treasury.deposit(token, boughtFromPool, this.currentStep, {
-                source: `amm:${poolKey}`,
-                destination: 'treasury:liquid',
-                event: 'treasury_buyback_swap_out',
-              });
-            }
-          }
-        }
-      }
-
-      const burnTarget = boughtFromPool > 0 ? boughtFromPool : buybackAmount;
-      const burned = treasury.burnTokens(token, burnTarget, this.currentStep, {
-        source: 'treasury:liquid',
-        destination: 'protocol:buyback_burn_sink',
-        event: 'treasury_buyback_burn',
-      });
-
-      // Apply immediate positive price support proportional to burned share
-      if (burned > 0 && price > 0) {
-        const supply = Math.max(1000, treasury.getTokenBalance(token) + burned);
-        const lift = Math.min(0.03, (burned / supply) * 0.5);
-        treasury.updateTokenPrice(token, price * (1 + lift));
-      }
-
-      this.eventBus.publish('buyback_executed', {
-        step: this.currentStep,
-        amount: burnTarget,
-        burned,
-        boughtFromPool,
-        price: treasury.getTokenPrice(token),
-      });
-    }
+    executeTreasuryBuybacks(
+      this.dao,
+      this.eventBus,
+      this.currentStep,
+      this.initialConfig.stablecoin_symbol ?? 'USDC'
+    );
   }
 
   private applyTreasuryPolicy(): void {
@@ -2929,67 +2796,8 @@ export class DAOSimulation extends Model {
   /**
    * Live runtime mutators for interactive simulation injection (browser worker / API).
    */
-  /**
-   * Execute one step of Tier 3 DQN policy inference and delayed experience-replay training.
-   * Each agent receives its delayed transition reward from the previous step's wealth
-   * delta + DAO governance health, then executes a concrete governance/staking action.
-   */
   private stepDQNPolicies(): void {
-    const price = this.dao.treasury.getTokenPrice(this.dao.tokenSymbol) || 1;
-    const treasuryRatio = Math.min(2, this.dao.treasury.funds / Math.max(1, constants.INITIAL_TREASURY_FUNDING));
-    const latest = this.dataCollector?.getLatestStats();
-    const gini = latest?.gini ?? 0.4;
-    const participation = latest?.avgParticipationRate ?? 0.3;
-    const totalTokens = Math.max(1, this.dao.getTotalTokens());
-
-    for (const member of this.dao.members) {
-      const dqn = this.dqnPolicies.get(member.uniqueId);
-      if (!dqn) continue;
-      const wealthNow = member.tokens + member.stakedTokens;
-      const state = [
-        Math.min(5, price),
-        treasuryRatio,
-        gini,
-        participation,
-        member.optimism,
-        Math.min(1, wealthNow / totalTokens),
-      ];
-
-      // Delayed transition update from previous step
-      const prev = this.dqnLastTransitions.get(member.uniqueId);
-      if (prev) {
-        const wealthDelta = (wealthNow - prev.wealthBefore) / Math.max(100, prev.wealthBefore);
-        const clampedWealthReward = Math.max(-1, Math.min(1, wealthDelta * 5));
-        const daoHealthReward = (treasuryRatio - 0.8) * 0.3 + participation * 0.4 - gini * 0.3;
-        const reward = clampedWealthReward * 0.6 + daoHealthReward * 0.4;
-        dqn.update(prev.state, prev.action, reward, state, false);
-      }
-
-      // Select and apply concrete agent-level action (0..4)
-      const action = dqn.selectAction(state);
-      if (action === 0) {
-        // Optimistic / supportive stance
-        member.optimism = Math.min(0.95, member.optimism + 0.02);
-        member.oppositionBias = Math.max(0, member.oppositionBias - 0.02);
-      } else if (action === 1) {
-        // Skeptical / watchdog stance
-        member.optimism = Math.max(0.05, member.optimism - 0.02);
-        member.oppositionBias = Math.min(0.8, member.oppositionBias + 0.02);
-      } else if (action === 2 && member.tokens >= 50) {
-        // Stake 5% of liquid tokens
-        member.stakeTokens(member.tokens * 0.05, this.dao.tokenSymbol, 12);
-      } else if (action === 3 && member.stakedTokens >= 25) {
-        // Unstake 10% of staked tokens
-        member.unstakeTokens(member.stakedTokens * 0.1, this.dao.tokenSymbol);
-      }
-      // action === 4 (or ineligible): hold
-
-      this.dqnLastTransitions.set(member.uniqueId, {
-        state,
-        action,
-        wealthBefore: member.tokens + member.stakedTokens,
-      });
-    }
+    runDQNPolicyStep(this.dao, this.dataCollector, this.dqnPolicies, this.dqnLastTransitions);
   }
 
   setGovernanceRule(

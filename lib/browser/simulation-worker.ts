@@ -9,7 +9,7 @@
 
 import { DAOSimulation } from '../engine/simulation';
 import { Proposal } from '../data-structures/proposal';
-import type { DAOMember } from '../agents/base';
+import { resolveAgentClass } from '../agents/registry';
 import { browserConfigToSimConfig } from '../config/config-mapper';
 import { CalibrationLoader } from '../digital-twins/calibration-loader';
 import type { CalibrationProfile } from '../digital-twins/calibration-loader';
@@ -41,43 +41,13 @@ function toSimConfig(config: BrowserSimConfig, _profile: CalibrationProfile | nu
 }
 
 /** Instantiate and register a real agent subclass matching profile.type */
-async function createAndRegisterAgent(simulation: DAOSimulation, profile: CustomAgentProfile): Promise<void> {
+function createAndRegisterAgent(simulation: DAOSimulation, profile: CustomAgentProfile): void {
   const existingMember = simulation.dao.members[0];
   if (!existingMember) return;
   const model = (existingMember as unknown as { model?: unknown }).model;
   if (!model) return;
 
-  const agentsMod = await import('../agents');
-  const typeKey = profile.type.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-  type AgentCtorType = new (uniqueId: string, model: unknown, tokens: number, reputation: number, location: string) => DAOMember;
-  const classMap: Record<string, AgentCtorType> = {
-    developer: agentsMod.Developer as unknown as AgentCtorType,
-    investor: agentsMod.Investor as unknown as AgentCtorType,
-    trader: agentsMod.Trader as unknown as AgentCtorType,
-    delegator: agentsMod.Delegator as unknown as AgentCtorType,
-    liquiddelegator: agentsMod.LiquidDelegator as unknown as AgentCtorType,
-    proposalcreator: agentsMod.ProposalCreator as unknown as AgentCtorType,
-    validator: agentsMod.Validator as unknown as AgentCtorType,
-    passivemember: agentsMod.PassiveMember as unknown as AgentCtorType,
-    governanceexpert: agentsMod.GovernanceExpert as unknown as AgentCtorType,
-    governancewhale: agentsMod.GovernanceWhale as unknown as AgentCtorType,
-    riskmanager: agentsMod.RiskManager as unknown as AgentCtorType,
-    speculator: agentsMod.Speculator as unknown as AgentCtorType,
-    marketmaker: agentsMod.MarketMaker as unknown as AgentCtorType,
-    whistleblower: agentsMod.Whistleblower as unknown as AgentCtorType,
-    auditor: agentsMod.Auditor as unknown as AgentCtorType,
-    arbitrator: agentsMod.Arbitrator as unknown as AgentCtorType,
-    regulator: agentsMod.Regulator as unknown as AgentCtorType,
-    stakeragent: agentsMod.StakerAgent as unknown as AgentCtorType,
-    citizenagent: agentsMod.CitizenAgent as unknown as AgentCtorType,
-    stewardagent: agentsMod.StewardAgent as unknown as AgentCtorType,
-    securitycouncilmember: agentsMod.SecurityCouncilMember as unknown as AgentCtorType,
-    sybilattacker: agentsMod.SybilAttacker as unknown as AgentCtorType,
-    flashloanattacker: agentsMod.FlashLoanAttacker as unknown as AgentCtorType,
-  };
-
-  const AgentCtor = classMap[typeKey] ?? (agentsMod.DAOMember as unknown as AgentCtorType);
+  const AgentCtor = resolveAgentClass(profile.type);
   const memberId = profile.name?.trim() || `custom_${profile.type}_${simulation.currentStep}_${simulation.dao.members.length}`;
   const member = new AgentCtor(
     memberId,
@@ -98,6 +68,36 @@ async function createAndRegisterAgent(simulation: DAOSimulation, profile: Custom
     memberId: member.uniqueId,
     type: profile.type,
     custom: true,
+  });
+}
+
+/** Shared bootstrap for both 'init' and 'reset' messages */
+function bootstrapSimulation(config: BrowserSimConfig, profile: CalibrationProfile | null): void {
+  simulationGeneration++;
+  stopLoop();
+  stepInFlight = false;
+  recentEvents = [];
+  eventBuffer = [];
+  clearTokenHistories();
+
+  const simConfig = toSimConfig(config, profile);
+  currentConfig = { ...config };
+  stepsPerSecond = config.stepsPerSecond;
+
+  sim = new DAOSimulation(simConfig);
+  sim.dao.treasury.setMaxLedgerEntries(2000);
+  for (let i = 0; i < (config.numSybilAttackers ?? 0); i++) {
+    createAndRegisterAgent(sim, { type: 'sybil_attacker', tokens: 2500, optimism: 0.2, oppositionBias: 0.7, name: `sybil_${i}` });
+  }
+  for (let i = 0; i < (config.numFlashLoanAttackers ?? 0); i++) {
+    createAndRegisterAgent(sim, { type: 'flashloan_attacker', tokens: 5000, optimism: 0.15, oppositionBias: 0.85, name: `flashloan_${i}` });
+  }
+  wireEvents(sim);
+
+  postOut({
+    type: 'initialized',
+    daoId: config.daoId,
+    agentCount: sim.dao.members.length,
   });
 }
 
@@ -331,37 +331,11 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
   try {
     switch (msg.type) {
       case 'init': {
-        simulationGeneration++;
-        stopLoop();
-        stepInFlight = false;
-        clearTokenHistories();
-
         const provider = new BrowserCalibrationProvider(msg.calibrationProfiles);
         CalibrationLoader.setProvider(provider);
         DAOSimulation.setMarketData(msg.marketData);
-
         const profile = provider.loadProfile(msg.config.daoId);
-        const simConfig = toSimConfig(msg.config, profile);
-        currentConfig = { ...msg.config };
-        stepsPerSecond = msg.config.stepsPerSecond;
-
-        sim = new DAOSimulation(simConfig);
-        sim.dao.treasury.setMaxLedgerEntries(2000);
-        for (let i = 0; i < (msg.config.numSybilAttackers ?? 0); i++) {
-          await createAndRegisterAgent(sim, { type: 'sybil_attacker', tokens: 2500, optimism: 0.2, oppositionBias: 0.7, name: `sybil_${i}` });
-        }
-        for (let i = 0; i < (msg.config.numFlashLoanAttackers ?? 0); i++) {
-          await createAndRegisterAgent(sim, { type: 'flashloan_attacker', tokens: 5000, optimism: 0.15, oppositionBias: 0.85, name: `flashloan_${i}` });
-        }
-        recentEvents = [];
-        eventBuffer = [];
-        wireEvents(sim);
-
-        postOut({
-          type: 'initialized',
-          daoId: msg.config.daoId,
-          agentCount: sim.dao.members.length,
-        });
+        bootstrapSimulation(msg.config, profile);
         break;
       }
 
@@ -396,33 +370,8 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         break;
 
       case 'reset': {
-        simulationGeneration++;
-        stopLoop();
-        stepInFlight = false;
-        recentEvents = [];
-        eventBuffer = [];
-        clearTokenHistories();
-
         const resetProfile = CalibrationLoader.load(msg.config.daoId);
-        const resetSimConfig = toSimConfig(msg.config, resetProfile);
-        currentConfig = { ...msg.config };
-        stepsPerSecond = msg.config.stepsPerSecond;
-
-        sim = new DAOSimulation(resetSimConfig);
-        sim.dao.treasury.setMaxLedgerEntries(2000);
-        for (let i = 0; i < (msg.config.numSybilAttackers ?? 0); i++) {
-          await createAndRegisterAgent(sim, { type: 'sybil_attacker', tokens: 2500, optimism: 0.2, oppositionBias: 0.7, name: `sybil_${i}` });
-        }
-        for (let i = 0; i < (msg.config.numFlashLoanAttackers ?? 0); i++) {
-          await createAndRegisterAgent(sim, { type: 'flashloan_attacker', tokens: 5000, optimism: 0.15, oppositionBias: 0.85, name: `flashloan_${i}` });
-        }
-        wireEvents(sim);
-
-        postOut({
-          type: 'initialized',
-          daoId: msg.config.daoId,
-          agentCount: sim.dao.members.length,
-        });
+        bootstrapSimulation(msg.config, resetProfile);
         break;
       }
 
@@ -491,7 +440,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
 
       case 'injectAgent': {
         if (!sim) break;
-        await createAndRegisterAgent(sim, msg.profile);
+        createAndRegisterAgent(sim, msg.profile);
         recentEvents = [...recentEvents, ...eventBuffer].slice(-MAX_RECENT_EVENTS);
         eventBuffer = [];
         const snapshot = extractSnapshot(sim, recentEvents.slice(-20));

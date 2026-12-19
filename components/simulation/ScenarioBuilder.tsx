@@ -8,7 +8,7 @@ import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
 
 import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
 
-import { SCENARIO_CATALOG as CURATED_SCENARIOS } from '@/lib/browser/scenario-catalog';
+import { SCENARIO_CATALOG as CURATED_SCENARIOS, mergeScenarioPreset } from '@/lib/browser/scenario-catalog';
 
 const EVENT_CATEGORIES = [
   { value: 'exploit', label: 'Smart Contract Exploit', color: '#ef4444' },
@@ -83,13 +83,10 @@ export function ScenarioBuilder() {
               <button
                 type="button"
                 onClick={() => {
-                  applyCurated(sc.patch);
-                  useComparisonStore.getState().updateConfig({
-                    ...config,
-                    daoId: sc.patch.daoId ?? config.daoId,
-                    seed: sc.patch.seed ?? config.seed ?? 42,
-                    governanceRule: 'majority',
-                  });
+                  const { primary, baseline } = mergeScenarioPreset(config, sc.patch);
+                  updateConfig(primary);
+                  reset();
+                  useComparisonStore.getState().updateConfig(baseline);
                 }}
                 title="Load drill and prepare matched-seed Majority baseline in Compare tab"
                 className="shrink-0 rounded border border-[var(--sim-border)] px-1.5 py-0.5 text-[9px] font-mono text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)] hover:border-[var(--sim-accent)]"

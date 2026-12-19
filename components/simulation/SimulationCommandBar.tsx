@@ -1,6 +1,8 @@
 'use client';
 
 import { useSimulationStore } from '@/lib/browser/simulation-store';
+import { useSimulationKpis } from '@/lib/browser/useSimulationKpis';
+import { formatMoney } from '@/lib/ui/format';
 import { ExportButton } from './ExportButton';
 import { useAnalytics } from '@/components/analytics/AnalyticsProvider';
 import { ANALYTICS_EVENTS } from '@/lib/analytics/events';
@@ -9,17 +11,9 @@ interface SimulationCommandBarProps {
   onOpenWizard: () => void;
 }
 
-function money(n: number | undefined): string {
-  if (n === undefined || !Number.isFinite(n)) return '--';
-  const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n.toFixed(0)}`;
-}
-
 export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps) {
   const status = useSimulationStore(s => s.status);
-  const snapshot = useSimulationStore(s => s.snapshot);
+  const kpis = useSimulationKpis();
   const config = useSimulationStore(s => s.config);
   const start = useSimulationStore(s => s.start);
   const pause = useSimulationStore(s => s.pause);
@@ -31,7 +25,7 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
 
   const isRunning = status === 'running';
   const canRun = status === 'paused' || status === 'running';
-  const currentStep = snapshot?.step ?? 0;
+  const currentStep = kpis?.step ?? 0;
 
   return (
     <div
@@ -80,7 +74,7 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
       <button
         type="button"
         onClick={forkState}
-        disabled={!snapshot}
+        disabled={!kpis}
         className="h-8 rounded border px-2.5 text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)] disabled:opacity-40"
         style={{ borderColor: 'var(--sim-border)' }}
       >
@@ -117,10 +111,10 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
           s{currentStep}
         </span>
         <span className="hidden rounded border px-2 py-1 tabular-nums lg:inline" style={{ borderColor: 'var(--sim-border)' }}>
-          Token ${snapshot?.tokenPrice?.toFixed(2) ?? '--'}
+          Token ${kpis?.tokenPrice?.toFixed(2) ?? '--'}
         </span>
         <span className="hidden rounded border px-2 py-1 tabular-nums xl:inline" style={{ borderColor: 'var(--sim-border)' }}>
-          Treasury {money(snapshot?.treasuryFunds)}
+          Treasury {formatMoney(kpis?.treasuryFunds)}
         </span>
         <ExportButton />
       </div>

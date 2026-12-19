@@ -6,6 +6,7 @@ import type { Treasury } from './treasury';
 import type { EventBus } from '../utils/event-bus';
 import type { DAOMember } from '../agents/base';
 import { randomBool } from '../utils/random';
+export { PredictionMarket as LMSRPredictionMarket } from '../utils/prediction-market';
 
 export interface Prediction {
   question: string;

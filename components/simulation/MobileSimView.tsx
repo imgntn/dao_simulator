@@ -11,15 +11,10 @@ import { CollapsiblePanel } from './panels/CollapsiblePanel';
 import { ThemeToggle } from './ThemeToggle';
 import { ShareButton } from './ShareButton';
 import { FeedbackButton } from './FeedbackForm';
+import { formatMoney } from '@/lib/ui/format';
 import type { AgentSnapshot, ProposalSnapshot } from '@/lib/browser/worker-protocol';
 
 type MobileTab = 'overview' | 'metrics' | 'events' | 'controls';
-
-function formatNum(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
-  return `$${n.toFixed(0)}`;
-}
 
 function AgentSummary({ agents }: { agents: AgentSnapshot[] }) {
   const typeCounts = new Map<string, number>();
@@ -110,7 +105,7 @@ export function MobileSimView({ onOpenWizard }: MobileSimViewProps = {}) {
                 <StatCard label="Step" value={String(snapshot.step)} />
                 <StatCard label="Members" value={String(snapshot.agents.length)} />
                 <StatCard label="Proposals" value={String(snapshot.proposals.length)} />
-                <StatCard label="Treasury" value={formatNum(snapshot.treasuryFunds)} />
+                <StatCard label="Treasury" value={formatMoney(snapshot.treasuryFunds)} />
                 <StatCard
                   label="Token"
                   value={`$${snapshot.tokenPrice.toFixed(3)}`}

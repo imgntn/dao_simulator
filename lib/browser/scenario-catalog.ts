@@ -103,3 +103,21 @@ export const SCENARIO_CATALOG: readonly CanonicalScenario[] = [
 export function getScenarioById(id: string): CanonicalScenario | undefined {
   return SCENARIO_CATALOG.find(s => s.id === id);
 }
+
+/**
+ * Merge a canonical scenario patch into the current BrowserSimConfig
+ * and optionally prepare a matched-seed Majority baseline config.
+ */
+export function mergeScenarioPreset(
+  baseConfig: BrowserSimConfig,
+  patch: Partial<BrowserSimConfig>
+): { primary: BrowserSimConfig; baseline: BrowserSimConfig } {
+  const primary: BrowserSimConfig = { ...baseConfig, ...patch };
+  const baseline: BrowserSimConfig = {
+    ...baseConfig,
+    daoId: patch.daoId ?? baseConfig.daoId,
+    seed: patch.seed ?? baseConfig.seed ?? 42,
+    governanceRule: 'majority',
+  };
+  return { primary, baseline };
+}
