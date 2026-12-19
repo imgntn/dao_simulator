@@ -15,6 +15,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { playSanctumTone } from '@/lib/browser/sanctum-audio';
 import { ProposalDrawer } from './ProposalDrawer';
+import { clampPan } from './sanctum-camera';
 import { formatMoney, formatPct, compactNumber } from '@/lib/ui/format';
 import './sanctum-animations.css';
 import { useBranchStore } from '@/lib/browser/branch-store';
@@ -1602,7 +1603,10 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const [selectedAgentPosition, setSelectedAgentPosition] = useState<{ x: number; y: number } | null>(null);
   const [visualStats, setVisualStats] = useState<SanctumRendererStats | null>(null);
   const dragStart       = useRef<{ mx: number; my: number; px: number; py: number } | null>(null);
+  const touchDragStart  = useRef<{ mx: number; my: number; px: number; py: number } | null>(null);
   const lastTouchDist   = useRef<number | null>(null);
+  const zoomRef         = useRef(zoom);
+  useEffect(() => { zoomRef.current = zoom; }, [zoom]);
   const containerRef    = useRef<HTMLDivElement>(null);
   const pendingPan      = useRef<{ x: number; y: number } | null>(null);
   const panFrame        = useRef<number | null>(null);
@@ -1637,6 +1641,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
 
   const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
+    setFollowedAgentId(null);
     const el = containerRef.current;
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
     setZoom(prevZoom => {
@@ -1646,10 +1651,7 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
         const cx = e.clientX - rect.left - rect.width / 2;
         const cy = e.clientY - rect.top - rect.height / 2;
         const ratio = nextZoom / prevZoom;
-        setPan(p => ({
-          x: Math.max(-600, Math.min(600, cx - (cx - p.x) * ratio)),
-          y: Math.max(-420, Math.min(420, cy - (cy - p.y) * ratio)),
-        }));
+        setPan(p => clampPan(cx - (cx - p.x) * ratio, cy - (cy - p.y) * ratio, nextZoom));
       }
       return nextZoom;
     });
@@ -1665,16 +1667,18 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement | null;
     if (target?.closest('button,input,select,textarea,a,[data-ui-interactive]')) return;
+    setFollowedAgentId(null);
     dragStart.current = { mx: e.clientX, my: e.clientY, px: pan.x, py: pan.y };
     setIsPanning(true);
   }, [pan]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     if (!dragStart.current) return;
-    pendingPan.current = {
-      x: dragStart.current.px + e.clientX - dragStart.current.mx,
-      y: dragStart.current.py + e.clientY - dragStart.current.my,
-    };
+    pendingPan.current = clampPan(
+      dragStart.current.px + e.clientX - dragStart.current.mx,
+      dragStart.current.py + e.clientY - dragStart.current.my,
+      zoomRef.current
+    );
     if (panFrame.current !== null) return;
     panFrame.current = requestAnimationFrame(() => {
       panFrame.current = null;
@@ -1685,21 +1689,52 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const handleMouseUp = useCallback(() => { dragStart.current = null; setIsPanning(false); }, []);
 
   useEffect(() => {
+    const handleWindowMouseUp = () => {
+      if (dragStart.current) {
+        dragStart.current = null;
+        setIsPanning(false);
+      }
+    };
+    window.addEventListener('mouseup', handleWindowMouseUp);
     return () => {
+      window.removeEventListener('mouseup', handleWindowMouseUp);
       if (panFrame.current !== null) cancelAnimationFrame(panFrame.current);
     };
   }, []);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
+    if (e.touches.length === 1) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button,input,select,textarea,a,[data-ui-interactive]')) return;
+      setFollowedAgentId(null);
+      touchDragStart.current = {
+        mx: e.touches[0].clientX,
+        my: e.touches[0].clientY,
+        px: pan.x,
+        py: pan.y,
+      };
+    } else if (e.touches.length === 2) {
+      touchDragStart.current = null;
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       lastTouchDist.current = Math.hypot(dx, dy);
     }
-  }, []);
+  }, [pan]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (e.touches.length === 2 && lastTouchDist.current !== null) {
+    if (e.touches.length === 1 && touchDragStart.current) {
+      pendingPan.current = clampPan(
+        touchDragStart.current.px + e.touches[0].clientX - touchDragStart.current.mx,
+        touchDragStart.current.py + e.touches[0].clientY - touchDragStart.current.my,
+        zoomRef.current
+      );
+      if (panFrame.current === null) {
+        panFrame.current = requestAnimationFrame(() => {
+          panFrame.current = null;
+          if (pendingPan.current) setPan(pendingPan.current);
+        });
+      }
+    } else if (e.touches.length === 2 && lastTouchDist.current !== null) {
       e.preventDefault();
       const dx   = e.touches[0].clientX - e.touches[1].clientX;
       const dy   = e.touches[0].clientY - e.touches[1].clientY;
@@ -1709,7 +1744,10 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
     }
   }, []);
 
-  const handleTouchEnd = useCallback(() => { lastTouchDist.current = null; }, []);
+  const handleTouchEnd = useCallback(() => {
+    touchDragStart.current = null;
+    lastTouchDist.current = null;
+  }, []);
 
   // ── Ceremony tracking ──────────────────────────────────────────
   const [showPerfHud, setShowPerfHud] = useState(false);
@@ -1736,20 +1774,28 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
     });
   }, [snapshot]);
 
-  // ── Crystal-shelving (replaces book-shelving) ──────────────────
-  const [shelving, setShelving] = useState<Set<string>>(new Set());
+  // ── Crystal-shelving (deterministic step-based expiry, zero setTimeout races) ──
+  const [shelvingState, setShelvingState] = useState<{ ids: Set<string>; step: number }>({
+    ids: new Set(),
+    step: -10,
+  });
+  const shelving = shelvingState.ids;
 
   useEffect(() => {
     if (!snapshot) return;
-    if (snapshot.step % 7 !== 0) return;
-    const beavers = snapshot.agents.filter(a => getArchetype(a.type) === 'craft').map(a => a.id);
-    if (beavers.length === 0) return;
-    const idx1 = snapshot.step % beavers.length;
-    const idx2 = (snapshot.step + 2) % beavers.length;
-    setShelving(new Set([beavers[idx1], beavers[idx2 !== idx1 ? idx2 : (idx1 + 1) % beavers.length]]));
-    const t = setTimeout(() => setShelving(new Set()), 1800);
-    return () => clearTimeout(t);
-  }, [snapshot]);
+    if (snapshot.step % 7 === 0) {
+      const beavers = snapshot.agents.filter(a => getArchetype(a.type) === 'craft').map(a => a.id);
+      if (beavers.length === 0) return;
+      const idx1 = snapshot.step % beavers.length;
+      const idx2 = (snapshot.step + 2) % beavers.length;
+      setShelvingState({
+        ids: new Set([beavers[idx1], beavers[idx2 !== idx1 ? idx2 : (idx1 + 1) % beavers.length]]),
+        step: snapshot.step,
+      });
+    } else if (shelvingState.ids.size > 0 && snapshot.step - shelvingState.step > 2) {
+      setShelvingState({ ids: new Set(), step: -10 });
+    }
+  }, [snapshot, shelvingState.ids.size, shelvingState.step]);
 
   // ── Inspector ──────────────────────────────────────────────────
   const [inspectedAgentId, setInspectedAgentId] = useState<string | null>(null);
@@ -1799,6 +1845,14 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
       event.preventDefault();
       event.stopPropagation();
       setShowProposals(v => !v);
+      return;
+    }
+    if (event.key === '0' && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setFollowedAgentId(null);
+      setZoom(1.0);
+      setPan({ x: 0, y: 0 });
       return;
     }
     if ((event.key === 'd' || event.key === 'D') && !event.ctrlKey && !event.metaKey) {
@@ -1917,7 +1971,7 @@ useEffect(() => {
             ceremonies={ceremonies}
             shelving={shelving}
             selectedAgentId={inspectedAgentId}
-            labelsVisible={labelsVisible}
+            labelsVisible={labelsVisible || zoom >= 2.0}
             showDelegations={showDelegations}
             quality={quality}
             zoom={zoom}
@@ -1934,7 +1988,7 @@ useEffect(() => {
             ceremonies={ceremonies}
             shelving={shelving}
             selectedAgentId={inspectedAgentId}
-            labelsVisible={labelsVisible}
+            labelsVisible={labelsVisible || zoom >= 2.0}
             showDelegations={showDelegations}
             quality={quality}
             zoom={zoom}

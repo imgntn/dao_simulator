@@ -44,6 +44,7 @@ export interface VisualAgentDraw {
   recentVote: boolean;
   inCeremony: boolean;
   isShelving: boolean;
+  isAttacker?: boolean;
   simplified: boolean;
   influenceRank: number;
   label: string;

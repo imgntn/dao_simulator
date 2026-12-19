@@ -11,6 +11,36 @@ export interface SanctumCameraState {
 
 export const SANCTUM_WORLD_WIDTH = 1280;
 export const SANCTUM_WORLD_HEIGHT = 760;
+export const SANCTUM_VIEWBOX = { x: -500, y: -320, width: 1000, height: 640 } as const;
+
+/**
+ * Compute visible world-space bounds for viewport culling centered around the
+ * Sanctum origin (0, 0) instead of the top-left VIEWBOX edge (-500, -320).
+ */
+export function getVisibleSceneBounds(
+  width: number,
+  height: number,
+  zoom: number,
+  pan: { x: number; y: number }
+): { x: number; y: number; width: number; height: number } {
+  if (zoom <= 1.05 || width <= 0 || height <= 0) {
+    return { ...SANCTUM_VIEWBOX };
+  }
+  const scale = Math.min(width / SANCTUM_VIEWBOX.width, height / SANCTUM_VIEWBOX.height);
+  const safeZoom = Math.max(0.1, zoom);
+  const viewWidth = SANCTUM_VIEWBOX.width / safeZoom;
+  const viewHeight = SANCTUM_VIEWBOX.height / safeZoom;
+  const originX = SANCTUM_VIEWBOX.x + SANCTUM_VIEWBOX.width / 2; // 0
+  const originY = SANCTUM_VIEWBOX.y + SANCTUM_VIEWBOX.height / 2; // 0
+  const centerX = originX - pan.x / Math.max(0.1, scale * safeZoom);
+  const centerY = originY - pan.y / Math.max(0.1, scale * safeZoom);
+  return {
+    x: centerX - viewWidth / 2,
+    y: centerY - viewHeight / 2,
+    width: viewWidth,
+    height: viewHeight,
+  };
+}
 
 export function clampZoom(zoom: number, min = 0.55, max = 3.2): number {
   if (!Number.isFinite(zoom)) return 1;

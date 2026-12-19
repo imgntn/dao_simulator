@@ -7,7 +7,7 @@ import { resolveAgentClass, AGENT_CLASS_MAP } from '@/lib/agents/registry';
 import { ARCHETYPE_DISPLAY_META } from '@/lib/agents/archetype-metadata';
 import { createDefaultLearningMixin } from '@/lib/agents/learning';
 import { settings } from '@/lib/config/settings';
-import { clampZoom, clampPan, screenToWorld, pickNearestWorldPoint } from '@/components/simulation/sanctum/sanctum-camera';
+import { clampZoom, clampPan, screenToWorld, pickNearestWorldPoint, getVisibleSceneBounds, SANCTUM_VIEWBOX } from '@/components/simulation/sanctum/sanctum-camera';
 import { resolveSafeResultPath, readJsonResult } from '@/lib/research/results-repository';
 import { writeJsonAtomic, readJsonCheckpoint, removeCheckpointFile } from '@/lib/research/checkpoint-io';
 import { getMessages } from '@/lib/i18n/get-messages';
@@ -45,6 +45,13 @@ describe('Streamlining & Consolidation Wave 2', () => {
     expect(world).toEqual({ x: 0, y: 0 });
     const picked = pickNearestWorldPoint([{ id: 'a', x: 5, y: 5 }, { id: 'b', x: 100, y: 100 }], 0, 0, 20);
     expect(picked?.id).toBe('a');
+
+    // Zoomed viewport bounds must stay centered around (0, 0), not shifted by VIEWBOX.x (-500)
+    const zoomed = getVisibleSceneBounds(1000, 640, 2.0, { x: 0, y: 0 });
+    expect(zoomed.x + zoomed.width / 2).toBeCloseTo(0, 5);
+    expect(zoomed.y + zoomed.height / 2).toBeCloseTo(0, 5);
+    expect(zoomed.width).toBeCloseTo(SANCTUM_VIEWBOX.width / 2, 5);
+    expect(zoomed.height).toBeCloseTo(SANCTUM_VIEWBOX.height / 2, 5);
   });
 
   it('results-repository blocks path traversal and handles missing JSON safely', () => {

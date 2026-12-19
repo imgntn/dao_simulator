@@ -165,10 +165,11 @@ function buildVisualScene(req: VisualLayoutRequest): VisualSceneDraw {
     }
 
     const recentVote = agent.lastVote !== null && req.step - agent.lastVoteStep < 8;
-    if (agent.id === req.selectedAgentId || inCeremony || isShelving || recentVote || influenceRank.has(agent.id)) {
+    const isAttacker = /sybil|flashloan|attacker/i.test(agent.type);
+    if (agent.id === req.selectedAgentId || inCeremony || isShelving || recentVote || isAttacker || influenceRank.has(agent.id)) {
       fullIds.add(agent.id);
     }
-    return { agent, x, y, idx: base.idx, inCeremony, isShelving, recentVote };
+    return { agent, x, y, idx: base.idx, inCeremony, isShelving, recentVote, isAttacker };
   }).filter((item): item is NonNullable<typeof item> => item !== null).sort((a, b) => a.y - b.y);
 
   if (far) {
@@ -203,6 +204,7 @@ function buildVisualScene(req: VisualLayoutRequest): VisualSceneDraw {
       recentVote: item.recentVote,
       inCeremony: item.inCeremony,
       isShelving: item.isShelving,
+      isAttacker: item.isAttacker,
       simplified: (far || fullIds.size > fullAgentLimit) && !fullIds.has(item.agent.id),
       influenceRank: influenceRank.get(item.agent.id) ?? 0,
       label: r.name,

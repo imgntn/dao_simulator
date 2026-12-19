@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SimulationSnapshot } from '@/lib/browser/worker-protocol';
 import type { VisualAgentDraw, VisualLayoutRequest, VisualQuality, VisualSceneDraw } from '@/lib/browser/visual-layout-protocol';
 import { toVisualAgentInput } from '@/lib/browser/visual-layout-protocol';
+import { getVisibleSceneBounds } from './sanctum-camera';
 
 interface CanvasVisualLayerProps {
   snapshot: SimulationSnapshot;
@@ -316,23 +317,6 @@ function sceneToCanvas(metrics: CanvasMetrics, x: number, y: number) {
   };
 }
 
-function getVisibleSceneBounds(width: number, height: number, zoom: number, pan: { x: number; y: number }) {
-  if (zoom <= 1.05) {
-    return { ...VIEWBOX };
-  }
-  const scale = Math.min(width / VIEWBOX.width, height / VIEWBOX.height);
-  const viewWidth = VIEWBOX.width / Math.max(0.1, zoom);
-  const viewHeight = VIEWBOX.height / Math.max(0.1, zoom);
-  const centerX = -pan.x / Math.max(1, scale);
-  const centerY = -pan.y / Math.max(1, scale);
-  return {
-    x: VIEWBOX.x + centerX - viewWidth / 2,
-    y: VIEWBOX.y + centerY - viewHeight / 2,
-    width: viewWidth,
-    height: viewHeight,
-  };
-}
-
 function getDetailLevel(zoom: number, quality: VisualQuality): DetailLevel {
   if (quality === 'low') return 'far';
   if (quality === 'medium' && zoom < 2.4) return 'mid';
@@ -469,12 +453,12 @@ function drawDot(ctx: CanvasRenderingContext2D, metrics: CanvasMetrics, x: numbe
   ctx.beginPath();
   ctx.ellipse(x, y + 24 * metrics.scale, 9 * metrics.scale, 2.5 * metrics.scale, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (agent.highlighted || agent.recentVote || agent.influenceRank > 0) {
+  if (agent.highlighted || agent.recentVote || agent.isAttacker || agent.influenceRank > 0) {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = agent.highlighted ? 0.32 : 0.16;
-    ctx.fillStyle = style.light;
+    ctx.globalAlpha = agent.isAttacker ? 0.36 : agent.highlighted ? 0.32 : 0.16;
+    ctx.fillStyle = agent.isAttacker ? '#F43F5E' : style.light;
     ctx.beginPath();
-    ctx.arc(x, y + 10 * metrics.scale, (agent.highlighted ? 18 : 12 + agent.influenceRank) * metrics.scale, 0, Math.PI * 2);
+    ctx.arc(x, y + 10 * metrics.scale, (agent.isAttacker ? 17 : agent.highlighted ? 18 : 12 + agent.influenceRank) * metrics.scale, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -518,10 +502,10 @@ function drawFullAgent(
   ctx.ellipse(x, y + 44 * s, 14 * s, 3.5 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (agent.highlighted || agent.recentVote || agent.inCeremony) {
+  if (agent.highlighted || agent.recentVote || agent.inCeremony || agent.isAttacker) {
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = agent.highlighted ? 0.34 : 0.2;
-    ctx.fillStyle = agent.inCeremony ? COLORS.lamp : style.light;
+    ctx.globalAlpha = agent.isAttacker ? 0.38 : agent.highlighted ? 0.34 : 0.2;
+    ctx.fillStyle = agent.isAttacker ? '#F43F5E' : agent.inCeremony ? COLORS.lamp : style.light;
     ctx.beginPath();
     ctx.arc(x, y + 15 * s, (agent.highlighted ? 34 : 25 + Math.sin(step * 0.18 + agent.idx) * 2) * s, 0, Math.PI * 2);
     ctx.fill();

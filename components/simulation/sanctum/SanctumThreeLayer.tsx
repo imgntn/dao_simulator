@@ -6,6 +6,7 @@ import type { SimulationSnapshot } from '@/lib/browser/worker-protocol';
 import type { ThreeRendererStats } from '@/lib/browser/renderer-stats';
 import type { VisualAgentDraw, VisualArchetype, VisualLayoutRequest, VisualQuality, VisualSceneDraw } from '@/lib/browser/visual-layout-protocol';
 import { toVisualAgentInput } from '@/lib/browser/visual-layout-protocol';
+import { getVisibleSceneBounds } from './sanctum-camera';
 
 declare global {
   interface Window {
@@ -56,7 +57,7 @@ const ARCHETYPE_COLORS: Record<VisualArchetype, number> = {
 const VOTE_FOR = 0xd86018;
 const VOTE_AGAINST = 0x7050b8;
 const GOLD = 0xe8c050;
-const LAMP = 0x9dff80;
+const ATTACKER_RED = 0xf43f5e;
 
 export function SanctumThreeLayer({
   snapshot,
@@ -83,13 +84,6 @@ export function SanctumThreeLayer({
   const qualityRef = useRef(quality);
   const zoomRef = useRef(zoom);
   const panRef = useRef(pan);
-  useEffect(() => {
-    zoomRef.current = zoom;
-    panRef.current = pan;
-    if (runtimeRef.current && sceneDrawRef.current) {
-      renderRuntime(runtimeRef.current, sceneDrawRef.current, qualityRef.current, zoom, pan);
-    }
-  }, [zoom, pan]);
   const pendingDrawRef = useRef<VisualSceneDraw | null>(null);
   const frameRef = useRef<number | null>(null);
   const pickFrameRef = useRef<number | null>(null);
@@ -145,6 +139,12 @@ export function SanctumThreeLayer({
   }, [publishStats]);
 
   useEffect(() => {
+    zoomRef.current = zoom;
+    panRef.current = pan;
+    requestRender();
+  }, [zoom, pan, requestRender]);
+
+  useEffect(() => {
     qualityRef.current = quality;
     requestRender();
   }, [quality, requestRender]);
@@ -155,10 +155,23 @@ export function SanctumThreeLayer({
     try {
       const runtime = createRuntime(host);
       runtimeRef.current = runtime;
+      const domEl = runtime.renderer.domElement;
+      const handleContextLost = (event: Event) => {
+        event.preventDefault();
+        onRendererError?.();
+      };
+      const handleContextRestored = () => {
+        requestRender();
+      };
+      domEl.addEventListener('webglcontextlost', handleContextLost, false);
+      domEl.addEventListener('webglcontextrestored', handleContextRestored, false);
+
       const resizeObserver = new ResizeObserver(() => requestRender());
       resizeObserver.observe(host);
       requestRender();
       return () => {
+        domEl.removeEventListener('webglcontextlost', handleContextLost);
+        domEl.removeEventListener('webglcontextrestored', handleContextRestored);
         resizeObserver.disconnect();
         if (frameRef.current !== null) {
           cancelAnimationFrame(frameRef.current);
@@ -341,6 +354,7 @@ interface ThreeRuntime {
   voteForMesh: THREE.InstancedMesh;
   voteAgainstMesh: THREE.InstancedMesh;
   eventMesh: THREE.InstancedMesh;
+  selectionRingMesh: THREE.Mesh;
   delegationLines: THREE.LineSegments;
   stormLines: THREE.LineSegments;
   delegationPositions: Float32Array;
@@ -477,7 +491,7 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
 
   const glowMesh = new THREE.InstancedMesh(
     glowGeometry,
-    new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false }),
     MAX_GLOWS
   );
   glowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -504,12 +518,19 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
 
   const eventMesh = new THREE.InstancedMesh(
     eventGeometry,
-    new THREE.MeshBasicMaterial({ color: LAMP, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }),
     MAX_EVENT_PARTICLES
   );
   eventMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   eventMesh.count = 0;
   scene.add(eventMesh);
+
+  const selectionRingMesh = new THREE.Mesh(
+    new THREE.RingGeometry(15.5, 18.8, 32),
+    new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.92, depthWrite: false })
+  );
+  selectionRingMesh.visible = false;
+  scene.add(selectionRingMesh);
 
   const delegationPositions = new Float32Array(MAX_DELEGATION_SEGMENTS * 2 * 3);
   const delegationGeometry = new THREE.BufferGeometry();
@@ -542,6 +563,7 @@ function createRuntime(host: HTMLDivElement): ThreeRuntime {
     voteForMesh,
     voteAgainstMesh,
     eventMesh,
+    selectionRingMesh,
     delegationLines,
     stormLines,
     delegationPositions,
@@ -629,20 +651,44 @@ function updateScene(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: Visu
   }
 
   let glowCount = 0;
+  let selectedAgent: VisualAgentDraw | null = null;
   for (const agent of draw.agents) {
-    if (glowCount >= MAX_GLOWS) break;
-    if (!agent.highlighted && !agent.recentVote && !agent.inCeremony && agent.influenceRank === 0) continue;
-    const size = agent.highlighted ? 1.8 : agent.inCeremony ? 1.5 : 1 + agent.influenceRank * 0.12;
+    if (agent.highlighted) selectedAgent = agent;
+    if (glowCount >= MAX_GLOWS) continue;
+    if (!agent.highlighted && !agent.recentVote && !agent.inCeremony && !agent.isAttacker && agent.influenceRank === 0) continue;
+    const size = agent.highlighted
+      ? 1.9
+      : agent.isAttacker
+        ? 1.65 + Math.sin(draw.step * 0.6 + agent.idx) * 0.15
+        : agent.inCeremony
+          ? 1.5
+          : 1 + agent.influenceRank * 0.12;
     tempMatrix.compose(
       tempVector.set(agent.x, -agent.y, -0.2),
       tempQuaternion,
       tempScale.set(size, size, 1)
     );
     runtime.glowMesh.setMatrixAt(glowCount, tempMatrix);
+    const glowHex = agent.isAttacker
+      ? ATTACKER_RED
+      : agent.highlighted || agent.inCeremony
+        ? GOLD
+        : ARCHETYPE_COLORS[agent.archetype];
+    runtime.glowMesh.setColorAt(glowCount, tempColor.setHex(glowHex));
     glowCount += 1;
   }
   runtime.glowMesh.count = glowCount;
   runtime.glowMesh.instanceMatrix.needsUpdate = true;
+  if (runtime.glowMesh.instanceColor) runtime.glowMesh.instanceColor.needsUpdate = true;
+
+  if (selectedAgent) {
+    runtime.selectionRingMesh.visible = true;
+    runtime.selectionRingMesh.position.set(selectedAgent.x, -selectedAgent.y, 3.2);
+    const pulse = 1 + Math.sin(draw.step * 0.35) * 0.08;
+    runtime.selectionRingMesh.scale.set(pulse, pulse, 1);
+  } else {
+    runtime.selectionRingMesh.visible = false;
+  }
 
   let forCount = 0;
   let againstCount = 0;
@@ -651,8 +697,9 @@ function updateScene(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: Visu
     const target = agent.lastVote ? runtime.voteForMesh : runtime.voteAgainstMesh;
     const index = agent.lastVote ? forCount++ : againstCount++;
     if (index >= MAX_VOTES) continue;
+    const agentScale = agent.simplified ? 0.72 : agent.highlighted ? 1.35 : 1;
     tempMatrix.compose(
-      tempVector.set(agent.x + 14, -agent.y - 10, 1.8),
+      tempVector.set(agent.x + 14 * agentScale, -agent.y - 10 * agentScale, 1.8),
       tempQuaternion,
       tempScale.set(agent.highlighted ? 1.2 : 0.95, agent.highlighted ? 1.2 : 0.95, 1)
     );
@@ -674,11 +721,13 @@ function updateScene(runtime: ThreeRuntime, draw: VisualSceneDraw, quality: Visu
         tempScale.set(pulse, pulse, 1)
       );
       runtime.eventMesh.setMatrixAt(eventCount, tempMatrix);
+      runtime.eventMesh.setColorAt(eventCount, tempColor.set(event.color));
       eventCount += 1;
     }
   }
   runtime.eventMesh.count = eventCount;
   runtime.eventMesh.instanceMatrix.needsUpdate = true;
+  if (runtime.eventMesh.instanceColor) runtime.eventMesh.instanceColor.needsUpdate = true;
 
   updateDelegationLines(runtime, draw, quality);
   updateStormLines(runtime, draw, quality);
@@ -748,6 +797,8 @@ function disposeRuntime(runtime: ThreeRuntime) {
   disposeMaterial(runtime.voteAgainstMesh.material);
   runtime.eventMesh.geometry.dispose();
   disposeMaterial(runtime.eventMesh.material);
+  runtime.selectionRingMesh.geometry.dispose();
+  disposeMaterial(runtime.selectionRingMesh.material);
   runtime.delegationLines.geometry.dispose();
   runtime.stormLines.geometry.dispose();
   disposeMaterial(runtime.delegationLines.material);
@@ -782,21 +833,6 @@ function ensureRendererDiagnostics() {
     lifecycle: [],
   };
   return window.__daoRendererDiagnostics;
-}
-
-function getVisibleSceneBounds(width: number, height: number, zoom: number, pan: { x: number; y: number }) {
-  if (zoom <= 1.05) return { ...VIEWBOX };
-  const scale = Math.min(width / VIEWBOX.width, height / VIEWBOX.height);
-  const viewWidth = VIEWBOX.width / Math.max(0.1, zoom);
-  const viewHeight = VIEWBOX.height / Math.max(0.1, zoom);
-  const centerX = -pan.x / Math.max(1, scale);
-  const centerY = -pan.y / Math.max(1, scale);
-  return {
-    x: VIEWBOX.x + centerX - viewWidth / 2,
-    y: VIEWBOX.y + centerY - viewHeight / 2,
-    width: viewWidth,
-    height: viewHeight,
-  };
 }
 
 function zFor(agent: VisualAgentDraw) {

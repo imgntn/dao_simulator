@@ -17,59 +17,56 @@ const TOP_LABEL_MAX_WIDTH = 94;
 const SIDE_LABEL_LINE_HEIGHT = 10;
 const TOP_LABEL_LINE_HEIGHT = 11;
 
-/** Compute voting agreement matrix between agent types */
+/** Compute voting agreement matrix between agent types in O(A + T^2) via yes-ratios */
 function computeAgreementMatrix(agents: AgentSnapshot[]): {
   types: string[];
   matrix: number[][]; // agreement percentage [row][col]
 } {
-  const typeVotes = new Map<string, boolean[]>();
+  const typeCounts = new Map<string, { yes: number; total: number }>();
   for (const a of agents) {
     if (a.lastVote === null) continue;
-    if (!typeVotes.has(a.type)) typeVotes.set(a.type, []);
-    typeVotes.get(a.type)!.push(a.lastVote);
+    const entry = typeCounts.get(a.type) ?? { yes: 0, total: 0 };
+    entry.total += 1;
+    if (a.lastVote) entry.yes += 1;
+    typeCounts.set(a.type, entry);
   }
 
-  const types = Array.from(typeVotes.keys()).sort();
+  const types = Array.from(typeCounts.keys()).sort();
   const n = types.length;
+  const yesRatios = types.map(t => {
+    const c = typeCounts.get(t)!;
+    return c.total > 0 ? c.yes / c.total : 0.5;
+  });
   const matrix: number[][] = Array.from({ length: n }, () => Array(n).fill(0.5));
 
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < n; j++) {
       if (i === j) {
         matrix[i][j] = 1;
-        continue;
+      } else {
+        const pi = yesRatios[i];
+        const pj = yesRatios[j];
+        matrix[i][j] = pi * pj + (1 - pi) * (1 - pj);
       }
-      const votesI = typeVotes.get(types[i])!;
-      const votesJ = typeVotes.get(types[j])!;
-
-      let agree = 0;
-      let total = 0;
-      for (const vi of votesI) {
-        for (const vj of votesJ) {
-          total++;
-          if (vi === vj) agree++;
-        }
-      }
-      matrix[i][j] = total > 0 ? agree / total : 0.5;
     }
   }
 
   return { types, matrix };
 }
 
-/** Color interpolation: red to gray to green */
+/** Colorblind-safe diverging palette: amber (#f59e0b) -> slate (#475569) -> cyan (#22d3ee) */
 function agreementColor(value: number): string {
   if (value < 0.5) {
-    const t = value / 0.5;
-    const r = Math.round(220 * (1 - t) + 128 * t);
-    const g = Math.round(60 * (1 - t) + 128 * t);
-    const b = Math.round(60 * (1 - t) + 128 * t);
+    const t = Math.max(0, Math.min(1, value / 0.5));
+    const r = Math.round(245 * (1 - t) + 71 * t);
+    const g = Math.round(158 * (1 - t) + 85 * t);
+    const b = Math.round(11 * (1 - t) + 105 * t);
     return `rgb(${r},${g},${b})`;
   }
-  const t = (value - 0.5) / 0.5;
-  const r = Math.round(128 * (1 - t) + 34 * t);
-  const g = Math.round(128 * (1 - t) + 197 * t);
-  const b = Math.round(128 * (1 - t) + 94 * t);
+  const t = Math.max(0, Math.min(1, (value - 0.5) / 0.5));
+  const r = Math.round(71 * (1 - t) + 34 * t);
+  const g = Math.round(85 * (1 - t) + 211 * t);
+  const b = Math.round(105 * (1 - t) + 238 * t);
   return `rgb(${r},${g},${b})`;
 }
 
@@ -101,6 +98,8 @@ function shortName(type: string): string {
     PassiveMember: 'Pass',
     MarketMaker: 'MM',
     RLTrader: 'RLTr',
+    SybilAttacker: 'Syb',
+    FlashLoanAttacker: 'Flsh',
   };
   return abbrev[type] ?? type.slice(0, 4);
 }

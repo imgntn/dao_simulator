@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo, useEffect, useRef, useState, useCallback } from 'react';
 import { useActiveSnapshot } from '@/lib/browser/useActiveSnapshot';
-import { TYPE_COLOR_MAP } from '../agent-taxonomy';
+import { TYPE_COLOR_MAP, getDisplayName } from '../agent-taxonomy';
+import { compactNumber } from '@/lib/ui/format';
 
 interface Node {
   id: string;
@@ -29,6 +30,62 @@ export function DelegationGraph() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const nodesRef = useRef<Node[]>([]);
   const animRef = useRef<number>(0);
+  const [hoveredNode, setHoveredNode] = useState<{
+    id: string;
+    type: string;
+    tokens: number;
+    inDegree: number;
+  } | null>(null);
+  const hoveredIdRef = useRef<string | null>(null);
+
+  const inDegreeMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!snapshot) return counts;
+    for (const a of snapshot.agents) {
+      if (a.delegateTo) {
+        counts.set(a.delegateTo, (counts.get(a.delegateTo) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [snapshot]);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * WIDTH;
+      const my = ((e.clientY - rect.top) / Math.max(1, rect.height)) * HEIGHT;
+      let hit: Node | null = null;
+      let bestDistSq = 18 * 18;
+      for (const n of nodesRef.current) {
+        const dx = n.x - mx;
+        const dy = n.y - my;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= bestDistSq) {
+          bestDistSq = d2;
+          hit = n;
+        }
+      }
+      hoveredIdRef.current = hit?.id ?? null;
+      setHoveredNode(
+        hit
+          ? {
+              id: hit.id,
+              type: hit.type,
+              tokens: hit.tokens,
+              inDegree: inDegreeMap.get(hit.id) ?? 0,
+            }
+          : null
+      );
+    },
+    [inDegreeMap]
+  );
+
+  const handleMouseLeave = useCallback(() => {
+    hoveredIdRef.current = null;
+    setHoveredNode(null);
+  }, []);
 
   const { nodes, edges, maxTokens } = useMemo(() => {
     if (!snapshot) return { nodes: [] as Node[], edges: [] as Edge[], maxTokens: 1 };
@@ -204,11 +261,24 @@ export function DelegationGraph() {
           No active delegations
         </div>
       ) : (
-        <div className="border border-[var(--sim-border)] rounded bg-[var(--sim-surface)]">
+        <div className="relative border border-[var(--sim-border)] rounded bg-[var(--sim-surface)]">
           <canvas
             ref={canvasRef}
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
             style={{ width: WIDTH, height: HEIGHT }}
+            className="cursor-crosshair"
           />
+          {hoveredNode && (
+            <div className="pointer-events-none absolute left-2 top-2 rounded border border-[var(--sim-border)] bg-[var(--sim-bg)]/95 px-2 py-1 text-[10px] shadow">
+              <div className="font-semibold text-[var(--sim-text)]">
+                {getDisplayName(hoveredNode.type)} <span className="font-mono text-[var(--sim-text-dim)]">#{hoveredNode.id.slice(0, 8)}</span>
+              </div>
+              <div className="font-mono text-[var(--sim-text-muted)]">
+                {compactNumber(hoveredNode.tokens)} tok · {hoveredNode.inDegree} delegator{hoveredNode.inDegree === 1 ? '' : 's'}
+              </div>
+            </div>
+          )}
           <div className="text-[9px] text-[var(--sim-text-dim)] text-center py-1">
             {edges.length} delegation{edges.length === 1 ? '' : 's'} · {nodes.length} participants
           </div>
