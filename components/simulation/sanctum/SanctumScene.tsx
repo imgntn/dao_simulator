@@ -1760,6 +1760,25 @@ export function SanctumScene({ snapshot: snapshotProp }: SanctumSceneProps = {})
   const [showProposals, setShowProposals] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
+
+  // Hydrate persisted Sanctum UI preferences after mount (SSR-safe)
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('sim-sanctum-audio') === '1') setAudioEnabled(true);
+      if (localStorage.getItem('sim-sanctum-legend') === '1') setShowLegend(true);
+    } catch {
+      // ignore storage restrictions
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sim-sanctum-audio', audioEnabled ? '1' : '0');
+      localStorage.setItem('sim-sanctum-legend', showLegend ? '1' : '0');
+    } catch {
+      // ignore storage restrictions
+    }
+  }, [audioEnabled, showLegend]);
   const [isPanning, setIsPanning] = useState(false);
   const [momentBanner, setMomentBanner] = useState<{ text: string; tone: 'gold' | 'rose' | 'storm'; step: number } | null>(null);
   const lastBannerStepRef = useRef(-1);

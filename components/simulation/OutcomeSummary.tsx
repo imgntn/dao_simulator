@@ -38,16 +38,16 @@ export function OutcomeSummary() {
       </div>
 
       <dl className="grid grid-cols-2 gap-2 text-[11px]">
-        <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }}>
-          <dt className="text-[var(--sim-text-muted)]">Participation</dt>
+        <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }} title="Share of eligible DAO members actively voting on proposals (higher = healthier governance)">
+          <dt className="text-[var(--sim-text-muted)]">Participation <span className="opacity-60 cursor-help">(?)</span></dt>
           <dd className="mt-1 font-semibold text-[var(--sim-text-secondary)]">{formatPct(kpis.avgParticipationRate, 1)} <span className="text-[var(--sim-accent)]">({formatSigned(kpis.participationDelta * 100)} pts)</span></dd>
         </div>
-        <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }}>
-          <dt className="text-[var(--sim-text-muted)]">Inequality (Gini)</dt>
+        <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }} title="Gini concentration index: 0% = perfectly equal voting power, 100% = one whale holds all tokens (lower = more decentralized)">
+          <dt className="text-[var(--sim-text-muted)]">Inequality (Gini) <span className="opacity-60 cursor-help">(?)</span></dt>
           <dd className="mt-1 font-semibold text-[var(--sim-text-secondary)]">{formatPct(kpis.gini, 1)} <span className="text-[var(--sim-accent)]">({formatSigned(kpis.inequalityDelta * 100)} pts)</span></dd>
         </div>
-        <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }}>
-          <dt className="text-[var(--sim-text-muted)]">Treasury</dt>
+        <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }} title="Liquid DAO treasury reserves available for approved proposals, staking yield, and buybacks">
+          <dt className="text-[var(--sim-text-muted)]">Treasury <span className="opacity-60 cursor-help">(?)</span></dt>
           <dd className="mt-1 font-semibold text-[var(--sim-text-secondary)]">${Math.round(kpis.treasuryFunds).toLocaleString()} <span className="text-[var(--sim-accent)]">({formatSigned(kpis.treasuryDelta, 0)})</span></dd>
         </div>
         <div className="rounded border p-2" style={{ borderColor: 'var(--sim-border)' }}>

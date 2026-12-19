@@ -284,6 +284,26 @@ export function LiveExplainabilityPanel() {
           <div className="mt-1 text-[10px] text-[var(--sim-text-muted)]">
             Event trace · Step {provenance.step} | {provenance.candidateCauses[0]?.cause.replaceAll('_', ' ') ?? 'stable'}
           </div>
+          {snapshot.gini > 0.65 && (
+            <button
+              type="button"
+              onClick={() => {
+                useSimulationStore.getState().injectConfig({ governanceRule: 'quadratic' });
+              }}
+              className="mt-2 w-full rounded border border-[var(--sim-accent)]/50 bg-[var(--sim-accent-bg)] px-2 py-1 text-[10px] font-medium text-[var(--sim-accent)] hover:bg-[var(--sim-accent)] hover:text-black transition-colors"
+            >
+              High Gini ({pct(snapshot.gini)}) → Try Quadratic Voting live
+            </button>
+          )}
+          {snapshot.blackSwan.active && (
+            <button
+              type="button"
+              onClick={() => useSimulationStore.getState().forkState()}
+              className="mt-1.5 w-full rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[10px] font-medium text-rose-200 hover:bg-rose-500/25 transition-colors"
+            >
+              Crisis active → Fork counterfactual from step {snapshot.step}
+            </button>
+          )}
         </div>
       )}
       {cards.map(card => (

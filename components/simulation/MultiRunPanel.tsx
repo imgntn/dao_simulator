@@ -24,6 +24,7 @@ export function MultiRunPanel() {
   const [numRuns, setNumRuns] = useState(5);
   const [cityLoading, setCityLoading] = useState(false);
   const [citySteps, setCitySteps] = useState(24);
+  const [cityError, setCityError] = useState<string | null>(null);
   const [cityData, setCityData] = useState<{
     steps: number;
     interDAOProposals: number;
@@ -34,6 +35,7 @@ export function MultiRunPanel() {
   const runCityPreview = useCallback(async () => {
     if (cityLoading) return;
     setCityLoading(true);
+    setCityError(null);
     try {
       const res = await fetch('/api/simulation/city', {
         method: 'POST',
@@ -42,7 +44,12 @@ export function MultiRunPanel() {
       });
       if (res.ok) {
         setCityData(await res.json());
+      } else {
+        const errBody = await res.json().catch(() => ({})) as { error?: string };
+        setCityError(errBody.error ?? `DAOCity preview failed (HTTP ${res.status})`);
       }
+    } catch (err) {
+      setCityError(err instanceof Error ? err.message : 'Network error running DAOCity preview');
     } finally {
       setCityLoading(false);
     }
@@ -62,12 +69,35 @@ export function MultiRunPanel() {
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-[var(--sim-text)]">Multi-Run Statistics</h3>
         {stats && (
-          <button
-            onClick={resetMulti}
-            className="px-2 py-1 text-xs rounded bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text-muted)]"
-          >
-            Clear
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const rows = [
+                  'metric,mean,std,ci95Low,ci95High',
+                  ...Object.entries(stats).map(([k, s]) =>
+                    `${k},${s.mean.toFixed(6)},${s.std.toFixed(6)},${s.ci95Low.toFixed(6)},${s.ci95High.toFixed(6)}`
+                  ),
+                ];
+                const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `multi-run-${config.daoId}-${totalRuns}x.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="px-2 py-1 text-xs rounded border border-[var(--sim-border)] hover:border-[var(--sim-accent)] text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
+            >
+              CSV
+            </button>
+            <button
+              onClick={resetMulti}
+              className="px-2 py-1 text-xs rounded bg-[var(--sim-border)] hover:bg-[var(--sim-surface-hover)] text-[var(--sim-text-muted)]"
+            >
+              Clear
+            </button>
+          </div>
         )}
       </div>
 
@@ -202,6 +232,11 @@ export function MultiRunPanel() {
             )}
           </div>
         </div>
+        {cityError && (
+          <div role="alert" className="rounded border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            {cityError}
+          </div>
+        )}
         {cityData && (
           <div className="space-y-2">
             <div className="flex gap-3 text-[10px] font-mono text-[var(--sim-text-muted)]">

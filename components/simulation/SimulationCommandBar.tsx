@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { useSimulationKpis } from '@/lib/browser/useSimulationKpis';
 import { formatMoney } from '@/lib/ui/format';
@@ -14,6 +15,8 @@ interface SimulationCommandBarProps {
 export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps) {
   const status = useSimulationStore(s => s.status);
   const blackSwan = useSimulationStore(s => s.snapshot?.blackSwan);
+  const viewingStep = useSimulationStore(s => s.viewingStep);
+  const setViewingStep = useSimulationStore(s => s.setViewingStep);
   const kpis = useSimulationKpis();
   const config = useSimulationStore(s => s.config);
   const start = useSimulationStore(s => s.start);
@@ -23,12 +26,25 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
   const setSpeed = useSimulationStore(s => s.setSpeed);
   const forkState = useSimulationStore(s => s.forkState);
   const { trackEvent } = useAnalytics();
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const isRunning = status === 'running';
   const canRun = status === 'paused' || status === 'running';
   const currentStep = kpis?.step ?? 0;
   const progressPct = Math.min(100, Math.round((currentStep / Math.max(1, config.totalSteps)) * 100));
+  const horizonReached = currentStep >= config.totalSteps && config.totalSteps > 0;
   const activeRuleLabel = config.governanceRule || (config.useRealGovernance ? 'Twin Rule' : 'Majority');
+
+  const handleResetClick = () => {
+    if (currentStep > 20 && !confirmReset) {
+      setConfirmReset(true);
+      setTimeout(() => setConfirmReset(false), 3000);
+      return;
+    }
+    setConfirmReset(false);
+    trackEvent(ANALYTICS_EVENTS.SIMULATION_RESET);
+    reset();
+  };
 
   return (
     <div
@@ -71,12 +87,17 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
       </button>
       <button
         type="button"
-        onClick={() => { trackEvent(ANALYTICS_EVENTS.SIMULATION_RESET); reset(); }}
+        onClick={handleResetClick}
         data-testid="command-reset"
-        className="h-8 rounded border px-2.5 text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]"
-        style={{ borderColor: 'var(--sim-border)' }}
+        className={`h-8 rounded border px-2.5 transition-colors ${
+          confirmReset
+            ? 'border-amber-500 bg-amber-500/20 text-amber-200 font-semibold'
+            : 'text-[var(--sim-text-muted)] hover:text-[var(--sim-accent)]'
+        }`}
+        style={confirmReset ? undefined : { borderColor: 'var(--sim-border)' }}
+        title={confirmReset ? 'Click again to confirm reset' : 'Reset simulation (Shift+R)'}
       >
-        Reset
+        {confirmReset ? 'Confirm Reset?' : 'Reset'}
       </button>
       <button
         type="button"
@@ -130,6 +151,17 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
         />
       </div>
 
+      {viewingStep !== null && (
+        <button
+          type="button"
+          onClick={() => setViewingStep(null)}
+          className="inline-flex items-center gap-1 rounded border border-amber-500/60 bg-amber-500/15 px-2 py-0.5 text-[10px] font-mono font-semibold text-amber-200 hover:bg-amber-500/25"
+          title="Return to live simulation state (L)"
+        >
+          History s{viewingStep} · Return to Live
+        </button>
+      )}
+
       {blackSwan?.active && (
         <span
           role="status"
@@ -146,13 +178,15 @@ export function SimulationCommandBar({ onOpenWizard }: SimulationCommandBarProps
           {config.daoId || 'generic'} · {activeRuleLabel}
         </span>
         <span
-          className="hidden items-center gap-1.5 rounded border px-2 py-1 tabular-nums sm:inline-flex"
-          style={{ borderColor: 'var(--sim-border)' }}
+          className={`hidden items-center gap-1.5 rounded border px-2 py-1 tabular-nums sm:inline-flex ${
+            horizonReached ? 'border-emerald-500/60 text-emerald-300' : ''
+          }`}
+          style={horizonReached ? undefined : { borderColor: 'var(--sim-border)' }}
           title={`Step ${currentStep} of ${config.totalSteps} (${progressPct}%)`}
         >
-          <span>s{currentStep}</span>
+          <span>{horizonReached ? `s${currentStep} Done` : `s${currentStep}`}</span>
           <span className="h-1 w-10 overflow-hidden rounded-full bg-[var(--sim-border)]">
-            <span className="block h-full bg-[var(--sim-accent)]" style={{ width: `${progressPct}%` }} />
+            <span className={`block h-full ${horizonReached ? 'bg-emerald-400' : 'bg-[var(--sim-accent)]'}`} style={{ width: `${progressPct}%` }} />
           </span>
         </span>
         <span className="hidden rounded border px-2 py-1 tabular-nums lg:inline" style={{ borderColor: 'var(--sim-border)' }}>

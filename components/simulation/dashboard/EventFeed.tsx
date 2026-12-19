@@ -249,23 +249,36 @@ export function EventFeed({ className = '' }: Props) {
         className="max-h-[200px] overflow-y-auto"
         style={{ maskImage: 'linear-gradient(to bottom, transparent 0%, black 8px, black calc(100% - 8px), transparent 100%)' }}
       >
-        <div className="space-y-0.5">
-          {filtered.map((evt, i) => (
+        {filtered.length === 0 ? (
+          <div className="py-4 text-center text-xs text-[var(--sim-text-muted)] space-y-1.5">
+            <div>No events match the selected categories.</div>
             <button
               type="button"
-              key={`${evt.step}-${evt.type}-${i}`}
-              onClick={() => useSimulationStore.getState().setViewingStep(evt.step)}
-              title={`Inspect step ${evt.step}`}
-              className="w-full text-left flex items-start gap-2 text-xs leading-relaxed rounded px-1 py-0.5 cursor-pointer hover:bg-white/5 transition-colors"
+              onClick={() => setActiveCategories(new Set(['governance', 'market', 'social', 'system']))}
+              className="rounded border border-[var(--sim-border)] px-2.5 py-0.5 text-[10px] text-[var(--sim-accent)] hover:border-[var(--sim-accent)]"
             >
-              <span className="font-mono text-[var(--sim-text-dim)] min-w-[3ch] text-right">{evt.step}</span>
-              <span className={`${EVENT_COLORS[evt.type] ?? 'text-[var(--sim-text-muted)]'} min-w-[1ch]`}>
-                {EVENT_ICONS[evt.type] ?? '.'}
-              </span>
-              <EventMessage text={evt.message} />
+              Show All Categories
             </button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          <div className="space-y-0.5">
+            {filtered.map((evt, i) => (
+              <button
+                type="button"
+                key={`${evt.step}-${evt.type}-${i}`}
+                onClick={() => useSimulationStore.getState().setViewingStep(evt.step)}
+                title={`Inspect step ${evt.step}`}
+                className="w-full text-left flex items-start gap-2 text-xs leading-relaxed rounded px-1 py-0.5 cursor-pointer hover:bg-white/5 transition-colors"
+              >
+                <span className="font-mono text-[var(--sim-text-dim)] min-w-[3ch] text-right">{evt.step}</span>
+                <span className={`${EVENT_COLORS[evt.type] ?? 'text-[var(--sim-text-muted)]'} min-w-[1ch]`}>
+                  {EVENT_ICONS[evt.type] ?? '.'}
+                </span>
+                <EventMessage text={evt.message} />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

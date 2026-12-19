@@ -23,6 +23,7 @@ export function Tutorial() {
 
     const el = document.querySelector(step.targetSelector);
     if (el) {
+      el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       setTargetRect(el.getBoundingClientRect());
     } else {
       setTargetRect(null);
@@ -44,7 +45,20 @@ export function Tutorial() {
       dialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
     });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') skip();
+      if (event.key === 'Escape') {
+        skip();
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        next();
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        prev();
+        return;
+      }
       if (event.key !== 'Tab' || !dialogRef.current) return;
       const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(
         'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
@@ -66,38 +80,43 @@ export function Tutorial() {
       document.removeEventListener('keydown', onKeyDown);
       previouslyFocused.current?.focus();
     };
-  }, [active, skip]);
+  }, [active, skip, next, prev]);
 
   if (!active) return null;
 
   const step = steps[currentStep];
   const padding = 8;
 
-  // Compute tooltip position
+  // Compute viewport-clamped tooltip position
   const tooltipStyle: React.CSSProperties = {};
-  if (targetRect) {
+  if (targetRect && typeof window !== 'undefined') {
+    const cardW = 320;
+    const cardH = 190;
+    const margin = 16;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = targetRect.left + targetRect.width / 2 - cardW / 2;
+    let top = targetRect.bottom + margin;
     switch (step.position) {
       case 'right':
-        tooltipStyle.left = targetRect.right + 16;
-        tooltipStyle.top = targetRect.top + targetRect.height / 2;
-        tooltipStyle.transform = 'translateY(-50%)';
+        left = targetRect.right + margin;
+        top = targetRect.top + targetRect.height / 2 - cardH / 2;
         break;
       case 'left':
-        tooltipStyle.right = window.innerWidth - targetRect.left + 16;
-        tooltipStyle.top = targetRect.top + targetRect.height / 2;
-        tooltipStyle.transform = 'translateY(-50%)';
+        left = targetRect.left - cardW - margin;
+        top = targetRect.top + targetRect.height / 2 - cardH / 2;
         break;
       case 'top':
-        tooltipStyle.left = targetRect.left + targetRect.width / 2;
-        tooltipStyle.bottom = window.innerHeight - targetRect.top + 16;
-        tooltipStyle.transform = 'translateX(-50%)';
+        left = targetRect.left + targetRect.width / 2 - cardW / 2;
+        top = targetRect.top - cardH - margin;
         break;
       case 'bottom':
-        tooltipStyle.left = targetRect.left + targetRect.width / 2;
-        tooltipStyle.top = targetRect.bottom + 16;
-        tooltipStyle.transform = 'translateX(-50%)';
+        left = targetRect.left + targetRect.width / 2 - cardW / 2;
+        top = targetRect.bottom + margin;
         break;
     }
+    tooltipStyle.left = Math.max(margin, Math.min(vw - cardW - margin, left));
+    tooltipStyle.top = Math.max(margin, Math.min(vh - cardH - margin, top));
   } else {
     tooltipStyle.left = '50%';
     tooltipStyle.top = '50%';

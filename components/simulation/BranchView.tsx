@@ -104,9 +104,9 @@ export function BranchView() {
     },
   ];
 
-  const handleLaunch = () => {
+  const handleLaunch = (overrideChanges?: Partial<BrowserSimConfig>) => {
     if (!calibrationProfiles || !marketData) return;
-    const changes: Partial<BrowserSimConfig> = {
+    const changes: Partial<BrowserSimConfig> = overrideChanges ?? {
       governanceRule: altRule,
       governanceQuorumPercentage: altQuorum / 100,
       blackSwanEnabled: altBlackSwan,
@@ -117,6 +117,39 @@ export function BranchView() {
 
   return (
     <div className="p-4 space-y-4 max-w-4xl mx-auto">
+      {/* One-click Counterfactual Presets */}
+      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+        <span className="text-[var(--sim-text-dim)] uppercase tracking-wider font-semibold mr-1">Quick What-If:</span>
+        <button
+          type="button"
+          onClick={() => {
+            setAltRule('quadratic');
+            handleLaunch({ governanceRule: 'quadratic', governanceQuorumPercentage: 0.15 });
+          }}
+          className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-1 text-[var(--sim-text-muted)] hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)]"
+        >
+          Quadratic Defense
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            handleLaunch({ snapshotProtectionEnabled: false });
+          }}
+          className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-1 text-[var(--sim-text-muted)] hover:border-amber-400 hover:text-amber-300"
+        >
+          Disable Snapshots
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setAltBlackSwan(true);
+            handleLaunch({ blackSwanEnabled: true, blackSwanFrequency: 4, blackSwanSeverityScale: 0.8 });
+          }}
+          className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-2 py-1 text-[var(--sim-text-muted)] hover:border-rose-400 hover:text-rose-300"
+        >
+          Inject Crisis Regime
+        </button>
+      </div>
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--sim-text)]">Counterfactual Branch View</h3>
@@ -203,7 +236,7 @@ export function BranchView() {
           <div className="flex items-end">
             <button
               type="button"
-              onClick={handleLaunch}
+              onClick={() => handleLaunch()}
               disabled={status === 'forking' || !calibrationProfiles}
               className="w-full px-3 py-1.5 rounded text-xs font-medium bg-[var(--sim-accent-bold)] hover:bg-[var(--sim-accent-hover)] text-white disabled:opacity-40"
             >

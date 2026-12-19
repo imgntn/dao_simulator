@@ -7,6 +7,12 @@ import type { MetricAlert } from '@/lib/browser/simulation-store';
 
 const ALERT_METRICS = ['Treasury', 'Token Price', 'Gini', 'Participation', 'Members', 'Proposals'];
 
+const ALERT_TEMPLATES: Array<{ label: string; metric: string; operator: '>' | '<'; value: number }> = [
+  { label: 'Whale Capture (Gini > 0.65)', metric: 'Gini', operator: '>', value: 0.65 },
+  { label: 'Apathy (Turnout < 0.15)', metric: 'Participation', operator: '<', value: 0.15 },
+  { label: 'Treasury Drain (< 50K)', metric: 'Treasury', operator: '<', value: 50000 },
+];
+
 interface ToastProps {
   alert: MetricAlert;
   onDismiss: () => void;
@@ -42,8 +48,10 @@ export function MetricAlerts() {
   const addAlert = useSimulationStore(s => s.addAlert);
   const removeAlert = useSimulationStore(s => s.removeAlert);
   const checkAlerts = useSimulationStore(s => s.checkAlerts);
+  const pause = useSimulationStore(s => s.pause);
   const snapshot = useActiveSnapshot();
   const [toasts, setToasts] = useState<MetricAlert[]>([]);
+  const [pauseOnTrigger, setPauseOnTrigger] = useState(false);
 
   // Form state
   const [metric, setMetric] = useState(ALERT_METRICS[0]);
@@ -58,8 +66,9 @@ export function MetricAlerts() {
     const triggered = checkAlerts(snapshot);
     if (triggered.length > 0) {
       setToasts(prev => [...prev, ...triggered]);
+      if (pauseOnTrigger) pause();
     }
-  }, [snapshot, checkAlerts]);
+  }, [snapshot, checkAlerts, pauseOnTrigger, pause]);
 
   const handleAdd = useCallback(() => {
     const v = parseFloat(value);
@@ -83,6 +92,27 @@ export function MetricAlerts() {
 
       {/* Alerts content */}
       <div className="px-4 pb-3 space-y-2">
+        {/* Quick templates + breakpoint pause toggle */}
+        <div className="flex flex-wrap items-center gap-1">
+          {ALERT_TEMPLATES.map(tpl => (
+            <button
+              key={tpl.label}
+              type="button"
+              onClick={() => addAlert({ metric: tpl.metric, operator: tpl.operator, value: tpl.value })}
+              className="rounded border border-[var(--sim-border)] bg-[var(--sim-surface)] px-1.5 py-0.5 text-[9px] text-[var(--sim-text-muted)] hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)] transition-colors"
+            >
+              + {tpl.label}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1.5 text-[10px] text-[var(--sim-text-muted)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={pauseOnTrigger}
+            onChange={e => setPauseOnTrigger(e.target.checked)}
+          />
+          Pause simulation when an alert triggers (breakpoint mode)
+        </label>
         {/* Add alert form */}
         <div className="flex gap-1.5 items-center">
           <select

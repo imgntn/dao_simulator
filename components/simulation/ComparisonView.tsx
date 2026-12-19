@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { useSimulationStore } from '@/lib/browser/simulation-store';
 import { useComparisonStore } from '@/lib/browser/comparison-store';
 import type { BrowserSimConfig } from '@/lib/browser/worker-protocol';
@@ -96,6 +96,7 @@ export function ComparisonView() {
   const compDispose = useComparisonStore(s => s.dispose);
   const compInitialized = useRef(false);
   const mainConfigRef = useRef(mainConfig);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
     mainConfigRef.current = mainConfig;
@@ -198,6 +199,59 @@ export function ComparisonView() {
         <span className="ml-auto text-xs text-[var(--sim-text-muted)] font-mono">
           A: Step {mainSnap?.step ?? 0} | B: Step {compSnap?.step ?? 0}
         </span>
+        {mainSnap && compSnap && (
+          <button
+            type="button"
+            onClick={() => {
+              const md = [
+                `| Metric | Run A (${mainConfig.daoId}/${mainConfig.governanceRule || 'default'}) | Run B (${compConfig.daoId}/${compConfig.governanceRule || 'default'}) |`,
+                '| --- | ---: | ---: |',
+                `| Treasury | $${Math.round(mainSnap.treasuryFunds).toLocaleString()} | $${Math.round(compSnap.treasuryFunds).toLocaleString()} |`,
+                `| Token Price | $${mainSnap.tokenPrice.toFixed(3)} | $${compSnap.tokenPrice.toFixed(3)} |`,
+                `| Gini | ${mainSnap.gini.toFixed(3)} | ${compSnap.gini.toFixed(3)} |`,
+                `| Participation | ${(mainSnap.avgParticipationRate * 100).toFixed(1)}% | ${(compSnap.avgParticipationRate * 100).toFixed(1)}% |`,
+              ].join('\n');
+              navigator.clipboard?.writeText(md).catch(() => {});
+              setCopiedSummary(true);
+              setTimeout(() => setCopiedSummary(false), 2000);
+            }}
+            className="rounded border border-[var(--sim-border)] px-2 py-1 text-[11px] font-mono text-[var(--sim-text-muted)] hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)]"
+          >
+            {copiedSummary ? 'Copied MD!' : 'Copy MD'}
+          </button>
+        )}
+      </div>
+
+      {/* Quick Paired Starters + Plain-English Verdict */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b border-[var(--sim-border)] bg-[var(--sim-surface)]/50 text-[11px]">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-wider text-[var(--sim-text-dim)]">Quick Pair:</span>
+          <button
+            type="button"
+            onClick={() => handleCompGovChange('quadratic')}
+            className="rounded border border-[var(--sim-border)] px-2 py-0.5 text-[10px] text-[var(--sim-text-muted)] hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)]"
+          >
+            B → Quadratic
+          </button>
+          <button
+            type="button"
+            onClick={() => handleCompDaoChange(mainConfig.daoId === 'uniswap' ? 'aave' : 'uniswap')}
+            className="rounded border border-[var(--sim-border)] px-2 py-0.5 text-[10px] text-[var(--sim-text-muted)] hover:border-[var(--sim-accent)] hover:text-[var(--sim-accent)]"
+          >
+            B → {mainConfig.daoId === 'uniswap' ? 'Aave' : 'Uniswap'}
+          </button>
+        </div>
+        {mainSnap && compSnap && (
+          <div className="text-[11px] text-[var(--sim-text-secondary)]">
+            <span className="font-semibold text-[var(--sim-accent)]">Verdict: </span>
+            {compSnap.gini < mainSnap.gini - 0.01
+              ? `Run B is more decentralized (Gini ${((mainSnap.gini - compSnap.gini) * 100).toFixed(1)} pts lower)`
+              : mainSnap.gini < compSnap.gini - 0.01
+                ? `Run A is more decentralized (Gini ${((compSnap.gini - mainSnap.gini) * 100).toFixed(1)} pts lower)`
+                : 'Both runs show similar power distribution'}
+            {` · Turnout ${compSnap.avgParticipationRate >= mainSnap.avgParticipationRate ? 'B +' : 'A +'}${Math.abs((compSnap.avgParticipationRate - mainSnap.avgParticipationRate) * 100).toFixed(1)} pts`}
+          </div>
+        )}
       </div>
 
       {/* Config selectors */}
